@@ -121,14 +121,20 @@
 
   /* ---------------- gemini text ---------------- */
   async function generateStory(name, age, topic, signal) {
-    try {
-      return await callModel(S.model, name, age, topic, signal);
-    } catch (e) {
-      if (S.model !== 'gemini-3.5-flash-lite' && !/مفتاح|الحد/.test(e.message)) {
-        return await callModel('gemini-3.5-flash-lite', name, age, topic, signal);
+    const models = S.model === 'gemini-3.5-flash-lite' ? ['gemini-3.5-flash-lite'] : [S.model, 'gemini-3.5-flash-lite'];
+    let lastErr;
+    for (const m of models) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try { return await callModel(m, name, age, topic, signal); }
+        catch (e) {
+          lastErr = e;
+          if (signal && signal.aborted) throw e;
+          if (/مفتاح|الحد المجاني|مش مسموح/.test(e.message)) throw e;
+          if (attempt < 3) await new Promise((r) => setTimeout(r, 1200 * attempt));
+        }
       }
-      throw e;
     }
+    throw lastErr;
   }
 
   async function callModel(model, name, age, topic, signal) {
@@ -172,6 +178,7 @@
     let detail = '';
     try { const j = await r.json(); detail = j?.error?.message || ''; } catch {}
     if (r.status === 429) return 'الحد المجاني لـ Google خلص مؤقتًا. استنى دقيقة وجرب تاني، أو غيّر الموديل من الإعدادات.';
+    if (r.status === 503 || r.status === 500) return 'سيرفر جوجل مزحوم دلوقتي. جرب تاني بعد شوية.';
     if (r.status === 400 && /API key/i.test(detail)) return 'المفتاح مش مظبوط. راجع المفتاح في الإعدادات.';
     if (r.status === 403) return 'المفتاح مش مسموح له. اتأكد إنه مفتاح Google AI Studio صحيح.';
     return 'حصلت مشكلة من جوجل (' + r.status + '). ' + (detail ? detail.slice(0, 140) : 'جرب تاني.');
