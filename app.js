@@ -374,7 +374,7 @@ ${out.story}
     $('#videoBox').hidden = true;
     try {
       const blobAudio = currentAudio || (S.key ? await ensureAudio() : null);
-      $('#videoState').textContent = 'بنصوّر الفيديو… سيب الشاشة مفتوحة.';
+      $('#videoState').textContent = 'بنصوّر الفيديو… سيب الشاشة مفتوحة ومتسيبش التطبيق لحد ما يخلص.';
       const res = await window.HekayaVideo.record({
         title: current.title, child: current.child, moral: current.moral,
         scenes: current.scenes || [], audioBlob: blobAudio,
@@ -390,9 +390,12 @@ ${out.story}
       dl.href = url;
       dl.download = ('hekaya-' + (current.title || 'story')).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) + '.' + ext;
       dl.textContent = '⬇️ نزّل الفيديو (' + ext.toUpperCase() + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' ميجا)';
+      if (!res.blob.size) throw new Error('الملف طلع فاضي. المتصفح ده مش قادر يسجل فيديو — جرب من تليفون تاني.');
       $('#videoBox').hidden = false;
       $('#videoState').textContent = 'الفيديو جاهز.';
-      $('#videoMeta').textContent = 'المدة ' + Math.round(res.seconds) + ' ثانية · النوع ' + res.mime;
+      const short = res.measured && res.measured < res.seconds * 0.8;
+      $('#videoMeta').textContent = 'المدة ' + Math.round(res.seconds) + ' ثانية · النوع ' + res.mime +
+        (short ? ' · تنبيه: المتصفح ده كتب مدة غلط في الملف، جرّبه على تليفونك.' : '');
     } catch (e) {
       $('#videoState').textContent = 'الفيديو مش اتعمل: ' + e.message;
     } finally {

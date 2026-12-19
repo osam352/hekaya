@@ -103,6 +103,19 @@
     }
   }
 
+  function probeDuration(blob) {
+    return new Promise((res) => {
+      const v = document.createElement('video');
+      v.preload = 'metadata';
+      let done = false;
+      const finish = (d) => { if (done) return; done = true; try { URL.revokeObjectURL(v.src); } catch (e) {} res(d); };
+      v.onloadedmetadata = () => finish(isFinite(v.duration) ? v.duration : 0);
+      v.onerror = () => finish(0);
+      v.src = URL.createObjectURL(blob);
+      setTimeout(() => finish(isFinite(v.duration) ? v.duration : 0), 4000);
+    });
+  }
+
   async function record(opts) {
     const { title, child, moral, scenes, audioBlob, onProgress, maxSeconds, canvas } = opts;
     const mime = opts.mime || pickMime();
@@ -138,12 +151,16 @@
     let src = null;
     if (buf) { src = actx.createBufferSource(); src.buffer = buf; src.connect(dest); }
 
+    let hidden = false;
+    const onHide = () => { if (document.visibilityState === 'hidden') hidden = true; };
+    document.addEventListener('visibilitychange', onHide);
+
     const t0 = performance.now();
     rec.start(250);
     if (src) src.start(actx.currentTime + titleDur);
     if (maxSeconds && src) { try { src.stop(actx.currentTime + titleDur + bodyDur); } catch (e) {} }
 
-    await new Promise((resolve) => {
+    await new Promise((resolve, reject) => {
       const loop = () => {
         const el = (performance.now() - t0) / 1000;
         if (el < titleDur) drawTitle(ctx, el, title, child);
@@ -154,9 +171,10 @@
           drawScene(ctx, sc, tBody - idx * sceneDur, sceneDur);
         } else if (el < total) drawEnd(ctx, el - titleDur - bodyDur, moral);
         else { drawEnd(ctx, 0, moral); }
+        if (hidden) { document.removeEventListener('visibilitychange', onHide); try { rec.stop(); } catch (e) {} try { if (src) src.stop(); } catch (e) {} try { actx.close(); } catch (e) {} reject(new Error('ساب التطبيق في النص. سيب الشاشة مفتوحة وجرب تاني.')); return; }
         if (vt && vt.requestFrame) { try { vt.requestFrame(); } catch (e) {} }
         onProgress && onProgress(Math.min(1, el / total));
-        if (el >= total) { resolve(); return; }
+        if (el >= total) { document.removeEventListener('visibilitychange', onHide); resolve(); return; }
         setTimeout(loop, 33);
       };
       loop();
@@ -167,7 +185,15 @@
     const blob = await new Promise((res) => { rec.onstop = () => res(new Blob(chunks, { type: mime.split(';')[0] })); });
     try { if (src) src.stop(); } catch (e) {}
     actx.close();
-    return { blob, mime, seconds: total };
+    const measured = await probeDuration(blob);
+    if (measured > 0 && measured < total * 0.8 && !/webm/.test(mime) && !opts.mime) {
+      // mp4 بمدة غلط → نجرب webm، ولو طلع فاضي نرجع لملف mp4 الأصلي
+      try {
+        const again = await record(Object.assign({}, opts, { mime: 'video/webm;codecs=vp9,opus' }));
+        if (again.blob && again.blob.size > 1000) return again;
+      } catch (e) { /* نكمل بالملف الأول */ }
+    }
+    return { blob, mime, seconds: total, measured };
   }
 
   window.HekayaVideo = { record, pickMime, W, H };
