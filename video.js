@@ -105,7 +105,7 @@
 
   async function record(opts) {
     const { title, child, moral, scenes, audioBlob, onProgress, maxSeconds, canvas } = opts;
-    const mime = pickMime();
+    const mime = opts.mime || pickMime();
     if (!mime) throw new Error('المتصفح ده مش بيدعم تسجيل الفيديو.');
     const cv = canvas || document.createElement('canvas');
     cv.width = W; cv.height = H;
