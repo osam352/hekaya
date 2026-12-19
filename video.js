@@ -12,8 +12,17 @@
       'video/webm;codecs=vp8,opus',
       'video/webm'
     ];
+    if (!window.MediaRecorder) return '';
+    let probe = null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 32; c.height = 32;
+      probe = c.captureStream(1);
+    } catch (e) { return ''; }
     for (const m of cands) {
-      if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+      if (!MediaRecorder.isTypeSupported(m)) continue;
+      try { const r = new MediaRecorder(probe, { mimeType: m }); r.stop && r.stop(); return m; }
+      catch (e) { /* النوع مش مدعوم فعليًا */ }
     }
     return '';
   }
