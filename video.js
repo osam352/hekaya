@@ -102,7 +102,9 @@
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     const actx = new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') await actx.resume();
+    if (actx.state === 'suspended') {
+      await Promise.race([actx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1200))]);
+    }
     const buf = audioBlob ? await actx.decodeAudioData(await audioBlob.arrayBuffer()) : null;
     const audioDur = buf ? buf.duration : (maxSeconds || 20);
     const sceneDur = Math.max(3, Math.min(9, audioDur / Math.max(1, (scenes || []).length)));
