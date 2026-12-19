@@ -109,6 +109,10 @@
     if (!mime) throw new Error('المتصفح ده مش بيدعم تسجيل الفيديو.');
     const cv = canvas || document.createElement('canvas');
     cv.width = W; cv.height = H;
+    if (!cv.isConnected) {
+      cv.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:720px;pointer-events:none';
+      document.body.appendChild(cv);
+    }
     const ctx = cv.getContext('2d');
     const actx = new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') {
