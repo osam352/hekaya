@@ -137,6 +137,9 @@
 
     const dest = actx.createMediaStreamDestination();
     // بعض المتصفحات (زي سفاري) مبتدعمش captureStream(0)+requestFrame، فبنستخدم 30 إطار/ثانية
+    if (typeof cv.captureStream !== 'function') {
+      throw new Error('المتصفح ده مش بيدعم تسجيل فيديو من الصفحة. جرّب كروم على أندرويد أو كروم على الكمبيوتر.');
+    }
     let stream, vt = null;
     try {
       stream = cv.captureStream(0);
