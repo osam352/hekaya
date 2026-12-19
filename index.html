@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="moon"></div><div class="stars"></div></div>
@@ -112,6 +112,22 @@
         <p class="hint tiny" id="videoMeta"></p>
       </div>
 
+      <div class="yt-box">
+        <h3>📦 باكدج الرفع على يوتيوب</h3>
+        <p class="hint tiny">عنوان ووصف ووسوم وغلاف جاهزين — الرفع نفسه يدوي من عندك.</p>
+        <canvas id="thumbPreview" class="thumb-preview" width="640" height="360"></canvas>
+        <div class="row">
+          <button id="btnPkg" class="primary">📦 نزّل باكدج الرفع</button>
+        </div>
+        <div class="row">
+          <button id="btnThumb" class="ghost">🖼 نزّل الغلاف (1280×720)</button>
+        </div>
+        <details class="pkg-details">
+          <summary>شوف الباكدج قبل التنزيل</summary>
+          <pre id="pkgText" class="pkg-text"></pre>
+        </details>
+      </div>
+
       <div class="row">
         <button id="btnNew" class="ghost">✍️ قصة جديدة</button>
         <button id="btnDelete" class="ghost danger">🗑 امسح</button>
@@ -175,6 +191,8 @@
 <script src="scenes.js"></script>
 <script src="figures.js"></script>
 <script src="video.js?v=8"></script>
-<script src="app.js?v=17"></script>
+<script src="thumb.js"></script>
+<script src="uploader.js"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

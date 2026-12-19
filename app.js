@@ -105,6 +105,7 @@
       pose: stand أو sit أو walk أو sleep
    props: من غير تكرار، من: car, vase, book, ball, door, moon
    «${name}» لازم يكون role=child في كل مشهد تقريبًا.
+11. ورشّح باكدج يوتيوب: عنوان فيديو جذاب من غير كذب ولا مبالغة (أقل من ٧٠ حرف)، ووصف من ٣ لـ٤ سطور فيه ملخص القصة والعبرة + هاشتاجات، و٥ لـ٨ وسوم قصيرة، ونص غلاف من ٣ لـ٥ كلمات يشد النظر.
 
 رجّع JSON بس، من غير أي كلام قبله أو بعده.`;
   }
@@ -115,6 +116,16 @@
       title: { type: 'string' },
       story: { type: 'string' },
       moral_line: { type: 'string' },
+      yt: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          description: { type: 'string' },
+          tags: { type: 'array', items: { type: 'string' } },
+          thumbnail_text: { type: 'string' }
+        },
+        required: ['title', 'description', 'tags', 'thumbnail_text']
+      },
       scenes: {
         type: 'array',
         items: {
@@ -141,8 +152,8 @@
         }
       }
     },
-    required: ['title', 'story', 'moral_line', 'scenes'],
-    propertyOrdering: ['title', 'story', 'moral_line', 'scenes']
+    required: ['title', 'story', 'moral_line', 'yt', 'scenes'],
+    propertyOrdering: ['title', 'story', 'moral_line', 'yt', 'scenes']
   };
 
   /* ---------------- gemini text ---------------- */
@@ -345,11 +356,36 @@ ${out.story}
     $('#moralLine').hidden = !rec.moral;
     $('#audioState').textContent = audioBlob ? 'الصوت جاهز ومحفوظ على جهازك.' : '';
     renderScenes(rec.scenes || []);
+    renderPackage(rec);
     $('#videoBox').hidden = true;
     $('#videoState').textContent = '';
     $('#btnPlay').textContent = audioBlob ? '▶️ اسمع القصة' : '🔊 اسمع القصة (بيتجهز أول مرة)';
     $('#btnPlay').hidden = false; $('#btnStop').hidden = true;
     show('story');
+  }
+
+  function renderPackage(rec) {
+    if (!window.HekayaUpload) return;
+    const pkg = window.HekayaUpload.build(rec);
+    $('#pkgText').textContent = window.HekayaUpload.asText(pkg);
+    const pv = $('#thumbPreview');
+    try {
+      const cv = window.HekayaThumb.make({ title: pkg.thumbnailText || rec.title, child: rec.child, topic: rec.topic, scene: (rec.scenes || [])[1] || (rec.scenes || [])[0] });
+      pv.width = 640; pv.height = 360;
+      pv.getContext('2d').drawImage(cv, 0, 0, 640, 360);
+    } catch (e) {}
+  }
+
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  function safeName(s) {
+    return String(s || 'hekaya').replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40);
   }
 
   function renderScenes(scenes) {
@@ -470,6 +506,7 @@ ${out.story}
         title: out.title || 'حكاية ' + name,
         story: out.story,
         moral: out.moral_line || '',
+        yt: out.yt || null,
         scenes: out.scenes || [],
         child: name, age, topic,
         createdAt: Date.now(),
@@ -595,6 +632,19 @@ ${out.story}
       }
     };
     $('#btnStop').onclick = stopAudio;
+    $('#btnPkg').onclick = () => {
+      if (!current || !window.HekayaUpload) return;
+      const pkg = window.HekayaUpload.build(current);
+      downloadBlob(new Blob([window.HekayaUpload.asText(pkg)], { type: 'text/plain;charset=utf-8' }), 'hekaya-upload-' + safeName(current.title) + '.txt');
+      toast('باكدج الرفع اتنزّل');
+    };
+    $('#btnThumb').onclick = () => {
+      if (!current || !window.HekayaThumb) return;
+      const pkg = window.HekayaUpload.build(current);
+      const cv = window.HekayaThumb.make({ title: pkg.thumbnailText || current.title, child: current.child, topic: current.topic, scene: (current.scenes || [])[1] || (current.scenes || [])[0] });
+      cv.toBlob((b) => downloadBlob(b, 'hekaya-thumb-' + safeName(current.title) + '.png'), 'image/png');
+      toast('الغلاف اتنزّل');
+    };
     $('#btnVideo').onclick = () => makeVideo(false);
     $('#btnVideoShort').onclick = () => makeVideo(true);
     $('#btnCancel').onclick = () => { abortCtl && abortCtl.abort(); stopAudio(); show('home'); };
