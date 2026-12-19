@@ -1,0 +1,474 @@
+/* حكاية — قصص أطفال بالعامية المصرية. تطبيق ثابت، من غير سيرفر. */
+(() => {
+  'use strict';
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const API = 'https://generativelanguage.googleapis.com/v1beta/models';
+  const TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+
+  /* ---------------- settings ---------------- */
+  const DEFAULTS = { key: '', voice: 'Leda', model: 'gemini-3.5-flash', autoAudio: true };
+  const loadSettings = () => {
+    try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('hekaya.settings') || '{}')); }
+    catch { return { ...DEFAULTS }; }
+  };
+  let S = loadSettings();
+  const saveSettings = () => localStorage.setItem('hekaya.settings', JSON.stringify(S));
+
+  /* ---------------- toast ---------------- */
+  let toastT;
+  function toast(msg, ms = 3200) {
+    const t = $('#toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { t.hidden = true; }, ms);
+  }
+
+  /* ---------------- idb ---------------- */
+  let dbp;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('hekaya', 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        if (!d.objectStoreNames.contains('stories')) d.createObjectStore('stories', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio', { keyPath: 'id' });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  async function idbPut(store, val) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const tx = d.transaction(store, 'readwrite');
+      tx.objectStore(store).put(val);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  }
+  async function idbGet(store, key) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const tx = d.transaction(store, 'readonly');
+      const rq = tx.objectStore(store).get(key);
+      rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+    });
+  }
+  async function idbAll(store) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const tx = d.transaction(store, 'readonly');
+      const rq = tx.objectStore(store).getAll();
+      rq.onsuccess = () => res(rq.result || []); rq.onerror = () => rej(rq.error);
+    });
+  }
+  async function idbDel(store, key) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const tx = d.transaction(store, 'readwrite');
+      tx.objectStore(store).delete(key);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  }
+
+  /* ---------------- views ---------------- */
+  function show(id) {
+    $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + id));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ---------------- prompt ---------------- */
+  function buildPrompt(name, age, topic) {
+    return `انت كاتب قصص أطفال مصري شاطر، بتكتب للأمهات اللي بيحكوا لولادهم قبل النوم.
+
+اكتب قصة نوم لطفل اسمه «${name}» عنده ${age} سنين، والعبرة منها: ${topic}.
+
+التزم بالقواعد دي حرفيًا:
+1. اللغة: عامية مصرية طبيعية زي كلام الأم مع ابنها. ممنوع الفصحى، وممنوع خلط الفصحى بالعامية، وممنوع كلمات صعبة أو غريبة أو مالهاش معنى في العامية.
+2. الطول: من ٣٦٠ لـ ٤٠٠ كلمة. ده مهم جدًا عشان الصوت يطلع حوالي ٣ دقايق.
+3. «${name}» هو بطل القصة، واسمه يتكرر ٤ مرات على الأقل بشكل طبيعي.
+4. مناسب لسنه: جمل قصيرة، حوار بين ${name} ومامته أو حد بيحبه، تفاصيل من البيت المصري (أوضة، سجادة، شباك، مطبخ).
+5. في نص القصة مشكلة صغيرة، و${name} هو اللي يحلها بنفسه أو يعترف بالحق.
+6. النهاية هادية وبطيئة ومريحة تساعد على النوم. العبرة توصل من غير وعظ مباشر ومن غير كلمة «العبرة».
+7. ممنوع خوف أو عنف أو موت أو وحوش. ممنوع إيموجي جوه النص. ممنوع أي إشارة إن القصة دي من ذكاء اصطناعي.
+8. العنوان قصير وحلو (من ٤ لـ ٦ كلمات).
+9. قسّم القصة لـ ٥ مشاهد بالترتيب، كل مشهد جزء من نص القصة نفسه (جملتين لتلاتة)، ولكل مشهد وصف صورة بالإنجليزي لرسام: يبدأ بـ "children's book illustration, soft watercolor, warm colors" ويكمل بتفاصيل المشهد، وينتهي بـ "no text".
+
+رجّع JSON بس، من غير أي كلام قبله أو بعده.`;
+  }
+
+  const SCHEMA = {
+    type: 'object',
+    properties: {
+      title: { type: 'string' },
+      story: { type: 'string' },
+      moral_line: { type: 'string' },
+      scenes: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { text: { type: 'string' }, image_prompt: { type: 'string' } },
+          required: ['text', 'image_prompt']
+        }
+      }
+    },
+    required: ['title', 'story', 'moral_line', 'scenes'],
+    propertyOrdering: ['title', 'story', 'moral_line', 'scenes']
+  };
+
+  /* ---------------- gemini text ---------------- */
+  async function generateStory(name, age, topic, signal) {
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: buildPrompt(name, age, topic) }] }],
+      generationConfig: {
+        temperature: 1.0,
+        responseMimeType: 'application/json',
+        responseSchema: SCHEMA,
+        maxOutputTokens: 4096
+      }
+    };
+    const r = await fetch(`${API}/${S.model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
+      body: JSON.stringify(body),
+      signal
+    });
+    if (!r.ok) throw new Error(await apiError(r));
+    const d = await r.json();
+    const txt = d?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+    if (!txt.trim()) throw new Error('مفيش قصة رجعت من الموديل. جرب تاني.');
+    let out;
+    try { out = JSON.parse(txt); }
+    catch { out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); }
+    out.story = (out.story || '').trim();
+    if (!out.story) throw new Error('القصة رجعت فاضية. جرب تاني.');
+    return out;
+  }
+
+  async function apiError(r) {
+    let detail = '';
+    try { const j = await r.json(); detail = j?.error?.message || ''; } catch {}
+    if (r.status === 429) return 'الحد المجاني لـ Google خلص مؤقتًا. استنى دقيقة وجرب تاني، أو غيّر الموديل من الإعدادات.';
+    if (r.status === 400 && /API key/i.test(detail)) return 'المفتاح مش مظبوط. راجع المفتاح في الإعدادات.';
+    if (r.status === 403) return 'المفتاح مش مسموح له. اتأكد إنه مفتاح Google AI Studio صحيح.';
+    return 'حصلت مشكلة من جوجل (' + r.status + '). ' + (detail ? detail.slice(0, 140) : 'جرب تاني.');
+  }
+
+  /* ---------------- TTS ---------------- */
+  function splitSentences(text) {
+    const parts = text.replace(/\r/g, '').split(/(?<=[.!؟…])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+    const chunks = []; let cur = '';
+    for (const p of parts) {
+      if ((cur + ' ' + p).length > 1100 && cur) { chunks.push(cur.trim()); cur = p; }
+      else cur += (cur ? ' ' : '') + p;
+    }
+    if (cur.trim()) chunks.push(cur.trim());
+    return chunks;
+  }
+
+  function wavFromPcm(bytes, rate) {
+    const header = new ArrayBuffer(44);
+    const v = new DataView(header);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + bytes.length, true); w(8, 'WAVE');
+    w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, bytes.length, true);
+    return new Blob([header, bytes], { type: 'audio/wav' });
+  }
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function synthesize(text, voice, onProgress) {
+    const chunks = splitSentences(text);
+    const bufs = []; let rate = 24000;
+    for (let i = 0; i < chunks.length; i++) {
+      onProgress && onProgress(i + 1, chunks.length);
+      const body = {
+        contents: [{ parts: [{ text: `اقرأ النص ده بصوت دافئ هادي بالعامية المصرية، زي أم بتحكي لابنها قبل النوم، ببطء وبحنية:\n${chunks[i]}` }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+        }
+      };
+      const r = await fetch(`${API}/${TTS_MODEL}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
+        body: JSON.stringify(body)
+      });
+      if (!r.ok) throw new Error(await apiError(r));
+      const d = await r.json();
+      const part = d?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+      if (!part) throw new Error('الصوت مرجعش من جوجل.');
+      const m = /rate=(\d+)/.exec(part.inlineData.mimeType || '');
+      if (m) rate = parseInt(m[1], 10);
+      bufs.push(b64ToBytes(part.inlineData.data));
+    }
+    const total = bufs.reduce((a, b) => a + b.length, 0);
+    const all = new Uint8Array(total); let off = 0;
+    for (const b of bufs) { all.set(b, off); off += b.length; }
+    return wavFromPcm(all, rate);
+  }
+
+  /* ---------------- player ---------------- */
+  let actx = null, src = null, playing = false, usingSpeech = false;
+  function stopAudio() {
+    if (src) { try { src.stop(); } catch {} src = null; }
+    if (usingSpeech) { try { speechSynthesis.cancel(); } catch {} usingSpeech = false; }
+    playing = false;
+    $('#btnPlay').hidden = false; $('#btnStop').hidden = true;
+  }
+  async function playBlob(blob) {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') await actx.resume();
+    const buf = await actx.decodeAudioData(await blob.arrayBuffer());
+    stopAudio();
+    src = actx.createBufferSource();
+    src.buffer = buf;
+    src.connect(actx.destination);
+    src.onended = () => { if (src) { playing = false; $('#btnPlay').hidden = false; $('#btnStop').hidden = true; src = null; } };
+    src.start();
+    playing = true;
+    $('#btnPlay').hidden = true; $('#btnStop').hidden = false;
+  }
+  function speakFallback(text) {
+    const u = new SpeechSynthesisUtterance(text);
+    const vs = speechSynthesis.getVoices();
+    const ar = vs.find((v) => /ar[-_]EG/i.test(v.lang)) || vs.find((v) => /^ar/i.test(v.lang));
+    if (ar) u.voice = ar;
+    u.lang = ar ? ar.lang : 'ar-EG';
+    u.rate = 0.92; u.pitch = 1.02;
+    u.onend = () => { usingSpeech = false; $('#btnPlay').hidden = false; $('#btnStop').hidden = true; };
+    usingSpeech = true;
+    $('#btnPlay').hidden = true; $('#btnStop').hidden = false;
+    speechSynthesis.speak(u);
+  }
+
+  /* ---------------- current story ---------------- */
+  let current = null;   // {id,title,story,moral,child,age,topic,scenes,createdAt}
+  let currentAudio = null;
+  let abortCtl = null;
+
+  function renderStory(rec, audioBlob) {
+    current = rec; currentAudio = audioBlob || null;
+    $('#storyTitle').textContent = rec.title;
+    $('#storyMeta').textContent = `${rec.child} · ${rec.age} سنين · ${rec.topic}`;
+    $('#storyText').textContent = rec.story;
+    $('#moralLine').textContent = rec.moral ? '🌟 ' + rec.moral : '';
+    $('#moralLine').hidden = !rec.moral;
+    $('#audioState').textContent = audioBlob ? 'الصوت جاهز ومحفوظ على جهازك.' : '';
+    $('#btnPlay').textContent = audioBlob ? '▶️ اسمع القصة' : '🔊 اسمع القصة (بيتجهز أول مرة)';
+    $('#btnPlay').hidden = false; $('#btnStop').hidden = true;
+    show('story');
+  }
+
+  async function ensureAudio() {
+    if (currentAudio) return currentAudio;
+    if (!S.key) throw new Error('محتاج مفتاح Google AI Studio من الإعدادات.');
+    $('#audioState').textContent = 'بجهّز الصوت…';
+    const blob = await synthesize(current.story, S.voice, (i, n) => {
+      $('#audioState').textContent = `بجهّز الصوت… (${i}/${n})`;
+    });
+    currentAudio = blob;
+    await idbPut('audio', { id: current.id, blob });
+    current.hasAudio = true;
+    await idbPut('stories', current);
+    $('#audioState').textContent = 'الصوت جاهز ومحفوظ على جهازك.';
+    return blob;
+  }
+
+  /* ---------------- library ---------------- */
+  async function renderLibrary() {
+    const list = (await idbAll('stories')).sort((a, b) => b.createdAt - a.createdAt);
+    const box = $('#libraryList');
+    box.innerHTML = '';
+    if (!list.length) {
+      box.innerHTML = '<p class="empty">لسه مفيش قصص محفوظة. اعمل أول حكاية 🌙</p>';
+      return;
+    }
+    for (const s of list) {
+      const el = document.createElement('div');
+      el.className = 'lib-item';
+      const d = new Date(s.createdAt);
+      el.innerHTML = `<span class="emoji">${s.hasAudio ? '🔊' : '📖'}</span>
+        <span class="info"><span class="t"></span><span class="d"></span></span>
+        <span class="emoji">›</span>`;
+      el.querySelector('.t').textContent = s.title;
+      el.querySelector('.d').textContent = `${s.child} · ${d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })}`;
+      el.onclick = async () => {
+        const a = await idbGet('audio', s.id);
+        renderStory(s, a ? a.blob : null);
+      };
+      box.appendChild(el);
+    }
+  }
+
+  /* ---------------- flow ---------------- */
+  async function onGenerate(e) {
+    e.preventDefault();
+    if (!S.key) { openSheet(); toast('حط مفتاح Google AI Studio الأول'); return; }
+    const name = $('#childName').value.trim();
+    if (!name) { $('#childName').focus(); return; }
+    const age = $('#childAge').value;
+    const topic = ($('#topic').value.trim()) || (document.querySelector('.chip.on')?.dataset.topic) || 'الصدق';
+
+    show('loading');
+    $('#loadTitle').textContent = 'بنكتب القصة…';
+    $('#loadSub').textContent = 'ثواني وهتبقى جاهزة';
+    $('#loadBar').style.width = '12%';
+    abortCtl = new AbortController();
+
+    try {
+      const out = await generateStory(name, age, topic, abortCtl.signal);
+      $('#loadBar').style.width = '55%';
+      const rec = {
+        id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        title: out.title || 'حكاية ' + name,
+        story: out.story,
+        moral: out.moral_line || '',
+        scenes: out.scenes || [],
+        child: name, age, topic,
+        createdAt: Date.now(),
+        model: S.model, voice: S.voice,
+        hasAudio: false
+      };
+      await idbPut('stories', rec);
+      renderStory(rec, null);
+
+      if (S.autoAudio) {
+        $('#loadBar').style.width = '80%';
+        show('loading');
+        $('#loadTitle').textContent = 'بنجهّز الصوت…';
+        $('#loadSub').textContent = 'الصوت بياخد حوالي دقيقة';
+        try {
+          const blob = await ensureAudio();
+          show('story');
+          $('#loadBar').style.width = '100%';
+          await playBlob(blob);
+        } catch (err) {
+          show('story');
+          $('#audioState').textContent = 'الصوت مالوش مزاج دلوقتي: ' + err.message + ' — تقدر تسمع بصوت المتصفح.';
+        }
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') { show('home'); return; }
+      show('home');
+      toast(err.message || 'حصلت مشكلة. جرب تاني.', 5200);
+    } finally {
+      abortCtl = null;
+    }
+  }
+
+  /* ---------------- settings sheet ---------------- */
+  function openSheet() {
+    $('#apiKey').value = S.key;
+    $('#voice').value = S.voice;
+    $('#model').value = S.model;
+    $('#autoAudio').checked = !!S.autoAudio;
+    $('#sheet').hidden = false;
+    const vs = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+    const ar = vs.filter((v) => /^ar/i.test(v.lang));
+    $('#voiceSupport').textContent = ar.length
+      ? 'صوت المتصفح العربي متاح كبديل: ' + ar.map((v) => v.name).slice(0, 2).join(' / ')
+      : 'مفيش صوت عربي في المتصفح ده — الصوت هييجي من جوجل.';
+  }
+  function closeSheet() { $('#sheet').hidden = true; }
+
+  /* ---------------- install ---------------- */
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); installEvt = e; showInstallBar();
+  });
+  function showInstallBar() {
+    if (document.querySelector('.install')) return;
+    const bar = document.createElement('div');
+    bar.className = 'install';
+    bar.innerHTML = '<p>ثبّت «حكاية» على شاشة الموبايل تبقى زي أي تطبيق.</p><button>تثبيت</button>';
+    bar.querySelector('button').onclick = async () => {
+      if (installEvt) { installEvt.prompt(); installEvt = null; bar.remove(); }
+    };
+    document.body.appendChild(bar);
+    setTimeout(() => bar.remove(), 12000);
+  }
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  if (isIOS && !window.navigator.standalone) {
+    setTimeout(() => {
+      if (document.querySelector('.install')) return;
+      const bar = document.createElement('div');
+      bar.className = 'install';
+      bar.innerHTML = '<p>على الآيفون: زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية».</p>';
+      document.body.appendChild(bar);
+      setTimeout(() => bar.remove(), 12000);
+    }, 3500);
+  }
+
+  /* ---------------- wiring ---------------- */
+  document.addEventListener('DOMContentLoaded', () => {
+    $('#form').addEventListener('submit', onGenerate);
+    $$('.chip').forEach((c) => c.onclick = () => {
+      $$('.chip').forEach((x) => x.classList.remove('on'));
+      c.classList.add('on');
+      $('#topic').value = '';
+    });
+    $('#topic').addEventListener('input', () => {
+      if ($('#topic').value.trim()) $$('.chip').forEach((x) => x.classList.remove('on'));
+    });
+    $('#btnSettings').onclick = openSheet;
+    $('#btnCloseSheet').onclick = closeSheet;
+    $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+    $('#btnSaveSettings').onclick = () => {
+      S.key = $('#apiKey').value.trim();
+      S.voice = $('#voice').value;
+      S.model = $('#model').value;
+      S.autoAudio = $('#autoAudio').checked;
+      saveSettings();
+      updateKeyHint();
+      closeSheet();
+      toast('اتحفظ ✅');
+    };
+    $('#btnLibrary').onclick = async () => { await renderLibrary(); show('library'); };
+    $('#btnBackHome').onclick = () => show('home');
+    $('#btnNew').onclick = () => { stopAudio(); show('home'); };
+    $('#btnDelete').onclick = async () => {
+      if (!current) return;
+      if (!confirm('تمسح القصة دي من جهازك؟')) return;
+      stopAudio();
+      await idbDel('stories', current.id);
+      await idbDel('audio', current.id);
+      current = null; currentAudio = null;
+      await renderLibrary(); show('library');
+    };
+    $('#btnPlay').onclick = async () => {
+      try {
+        if (currentAudio) { await playBlob(currentAudio); return; }
+        if (S.key) {
+          const blob = await ensureAudio();
+          await playBlob(blob);
+        } else { speakFallback(current.story); }
+      } catch (err) {
+        $('#audioState').textContent = 'الصوت مش جاهز: ' + err.message;
+        if (!S.key) speakFallback(current.story);
+      }
+    };
+    $('#btnStop').onclick = stopAudio;
+    $('#btnCancel').onclick = () => { abortCtl && abortCtl.abort(); stopAudio(); show('home'); };
+    updateKeyHint();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    if (speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = () => {};
+  });
+
+  function updateKeyHint() {
+    $('#keyHint').hidden = !!S.key;
+  }
+})();
