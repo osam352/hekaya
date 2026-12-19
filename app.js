@@ -121,7 +121,7 @@
 
   /* ---------------- gemini text ---------------- */
   async function generateStory(name, age, topic, signal) {
-    const models = S.model === 'gemini-3.5-flash-lite' ? ['gemini-3.5-flash-lite'] : [S.model, 'gemini-3.5-flash-lite'];
+    const models = [...new Set([S.model, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])];
     let lastErr;
     for (const m of models) {
       for (let attempt = 1; attempt <= 3; attempt++) {
