@@ -140,7 +140,7 @@
         else { drawEnd(ctx, 0, moral); }
         onProgress && onProgress(Math.min(1, el / total));
         if (el >= total) { resolve(); return; }
-        requestAnimationFrame(loop);
+        setTimeout(loop, 33);
       };
       loop();
     });
