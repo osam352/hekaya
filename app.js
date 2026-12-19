@@ -393,9 +393,9 @@ ${out.story}
       if (!res.blob.size) throw new Error('الملف طلع فاضي. المتصفح ده مش قادر يسجل فيديو — جرب من تليفون تاني.');
       $('#videoBox').hidden = false;
       $('#videoState').textContent = 'الفيديو جاهز.';
-      const short = res.measured && res.measured < res.seconds * 0.8;
+      const durOff = res.measured && res.measured < res.seconds * 0.8;
       $('#videoMeta').textContent = 'المدة ' + Math.round(res.seconds) + ' ثانية · النوع ' + res.mime +
-        (short ? ' · تنبيه: المتصفح ده كتب مدة غلط في الملف، جرّبه على تليفونك.' : '');
+        (durOff ? ' · تنبيه: المتصفح ده كتب مدة غلط في الملف، جرّبه على تليفونك.' : '');
     } catch (e) {
       $('#videoState').textContent = 'الفيديو مش اتعمل: ' + e.message;
     } finally {
