@@ -123,7 +123,8 @@
     const sceneDur = Math.max(3, Math.min(9, audioDur / Math.max(1, (scenes || []).length)));
 
     const dest = actx.createMediaStreamDestination();
-    const stream = cv.captureStream(30);
+    const stream = cv.captureStream(0);
+    const vt = stream.getVideoTracks()[0];
     dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
 
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2600000 });
@@ -153,6 +154,7 @@
           drawScene(ctx, sc, tBody - idx * sceneDur, sceneDur);
         } else if (el < total) drawEnd(ctx, el - titleDur - bodyDur, moral);
         else { drawEnd(ctx, 0, moral); }
+        if (vt && vt.requestFrame) { try { vt.requestFrame(); } catch (e) {} }
         onProgress && onProgress(Math.min(1, el / total));
         if (el >= total) { resolve(); return; }
         setTimeout(loop, 33);
