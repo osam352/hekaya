@@ -174,6 +174,32 @@
     return out;
   }
 
+  async function extendStory(out, name, signal) {
+    const words = out.story.split(/\s+/).filter(Boolean).length;
+    if (words >= 330) return out;
+    try {
+      const body = {
+        contents: [{ role: 'user', parts: [{ text: `القصة دي لطفل اسمه «${name}»:
+
+${out.story}
+
+طوّلها لـ ٣٧٠–٤٠٠ كلمة بالظبط، بنفس العامية المصرية ونفس الأحداث، وزوّد تفاصيل وحوار من غير أي حشو ومن غير تغيير النهاية الهادية. ممنوع فصحى. رجّع JSON فيه story بس.` }] }],
+        generationConfig: { temperature: 0.9, responseMimeType: 'application/json', responseSchema: { type: 'object', properties: { story: { type: 'string' } }, required: ['story'] }, maxOutputTokens: 4096 }
+      };
+      const r = await fetch(`${API}/gemini-3.5-flash-lite:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
+        body: JSON.stringify(body), signal
+      });
+      if (!r.ok) return out;
+      const d = await r.json();
+      const txt = d?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+      const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      const longer = (j.story || '').trim();
+      if (longer.split(/\s+/).filter(Boolean).length > words) out.story = longer;
+    } catch (e) { /* نسيب القصة الأصلية زي ما هي */ }
+    return out;
+  }
+
   async function apiError(r) {
     let detail = '';
     try { const j = await r.json(); detail = j?.error?.message || ''; } catch {}
@@ -354,7 +380,10 @@
     abortCtl = new AbortController();
 
     try {
-      const out = await generateStory(name, age, topic, abortCtl.signal);
+      let out = await generateStory(name, age, topic, abortCtl.signal);
+      $('#loadBar').style.width = '45%';
+      $('#loadSub').textContent = 'بنكمّل القصة لـ ٣ دقايق…';
+      out = await extendStory(out, name, abortCtl.signal);
       $('#loadBar').style.width = '55%';
       const rec = {
         id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
