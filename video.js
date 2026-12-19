@@ -136,11 +136,24 @@
     const sceneDur = Math.max(3, Math.min(9, audioDur / Math.max(1, (scenes || []).length)));
 
     const dest = actx.createMediaStreamDestination();
-    const stream = cv.captureStream(0);
-    const vt = stream.getVideoTracks()[0];
+    // بعض المتصفحات (زي سفاري) مبتدعمش captureStream(0)+requestFrame، فبنستخدم 30 إطار/ثانية
+    let stream, vt = null;
+    try {
+      stream = cv.captureStream(0);
+      vt = stream.getVideoTracks()[0];
+      if (!vt || typeof vt.requestFrame !== 'function') { stream = cv.captureStream(30); vt = null; }
+    } catch (e) {
+      stream = cv.captureStream(30);
+      vt = null;
+    }
     dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
 
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2600000 });
+    let rec;
+    try {
+      rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2600000 });
+    } catch (e) {
+      throw new Error('المتصفح ده مش قادر يسجل فيديو. جرّب متصفح تاني (كروم على أندرويد مثلًا).');
+    }
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
 
@@ -150,6 +163,10 @@
 
     let src = null;
     if (buf) { src = actx.createBufferSource(); src.buffer = buf; src.connect(dest); }
+
+    // منع قفل الشاشة أثناء التسجيل (لو المتصفح بيدعمه)
+    let wake = null;
+    try { if (navigator.wakeLock && navigator.wakeLock.request) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
 
     let hidden = false;
     const onHide = () => { if (document.visibilityState === 'hidden') hidden = true; };
@@ -185,6 +202,7 @@
     const blob = await new Promise((res) => { rec.onstop = () => res(new Blob(chunks, { type: mime.split(';')[0] })); });
     try { if (src) src.stop(); } catch (e) {}
     actx.close();
+    try { if (wake && wake.release) await wake.release(); } catch (e) {}
     const measured = await probeDuration(blob);
     if (measured > 0 && measured < total * 0.8 && !/webm/.test(mime) && !opts.mime) {
       // mp4 بمدة غلط → نجرب webm، ولو طلع فاضي نرجع لملف mp4 الأصلي

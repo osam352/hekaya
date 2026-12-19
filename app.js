@@ -259,15 +259,16 @@ ${out.story}
     return chunks;
   }
 
-  function wavFromPcm(bytes, rate) {
+  function wavFromParts(parts, rate) {
+    const len = parts.reduce((a, b) => a + b.length, 0);
     const header = new ArrayBuffer(44);
     const v = new DataView(header);
     const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-    w(0, 'RIFF'); v.setUint32(4, 36 + bytes.length, true); w(8, 'WAVE');
+    w(0, 'RIFF'); v.setUint32(4, 36 + len, true); w(8, 'WAVE');
     w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, 'data'); v.setUint32(40, bytes.length, true);
-    return new Blob([header, bytes], { type: 'audio/wav' });
+    w(36, 'data'); v.setUint32(40, len, true);
+    return new Blob([header].concat(parts), { type: 'audio/wav' });
   }
 
   function b64ToBytes(b64) {
@@ -302,32 +303,66 @@ ${out.story}
       if (m) rate = parseInt(m[1], 10);
       bufs.push(b64ToBytes(part.inlineData.data));
     }
-    const total = bufs.reduce((a, b) => a + b.length, 0);
-    const all = new Uint8Array(total); let off = 0;
-    for (const b of bufs) { all.set(b, off); off += b.length; }
-    return wavFromPcm(all, rate);
+    return wavFromParts(bufs, rate);
   }
 
   /* ---------------- player ---------------- */
   let actx = null, src = null, playing = false, usingSpeech = false;
+  let audioEl = null, audioUrl = null;
   function stopAudio() {
-    if (src) { try { src.stop(); } catch {} src = null; }
-    if (usingSpeech) { try { speechSynthesis.cancel(); } catch {} usingSpeech = false; }
+    if (audioEl) { try { audioEl.pause(); } catch (e) {} }
+    if (src) { try { src.stop(); } catch (e) {} src = null; }
+    if (usingSpeech) { try { speechSynthesis.cancel(); } catch (e) {} usingSpeech = false; }
     playing = false;
     $('#btnPlay').hidden = false; $('#btnStop').hidden = true;
   }
-  async function playBlob(blob) {
+
+  function playWithElement(blob) {
+    return new Promise((resolve, reject) => {
+      if (!audioEl) {
+        audioEl = new Audio();
+        audioEl.setAttribute('playsinline', '');
+        audioEl.preload = 'auto';
+        document.body.appendChild(audioEl);
+        audioEl.addEventListener('ended', () => { playing = false; $('#btnPlay').hidden = false; $('#btnStop').hidden = true; });
+      }
+      if (audioUrl) { try { URL.revokeObjectURL(audioUrl); } catch (e) {} }
+      audioUrl = URL.createObjectURL(blob);
+      audioEl.src = audioUrl;
+      const p = audioEl.play();
+      if (!p || !p.then) { resolve(); return; }
+      p.then(() => resolve()).catch((e) => reject(e));
+    });
+  }
+
+  async function playWithWebAudio(blob) {
     if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') await actx.resume();
+    if (actx.state === 'suspended') {
+      await Promise.race([actx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+    }
     const buf = await actx.decodeAudioData(await blob.arrayBuffer());
-    stopAudio();
     src = actx.createBufferSource();
     src.buffer = buf;
     src.connect(actx.destination);
     src.onended = () => { if (src) { playing = false; $('#btnPlay').hidden = false; $('#btnStop').hidden = true; src = null; } };
     src.start();
-    playing = true;
+  }
+
+  async function playBlob(blob) {
+    stopAudio();
     $('#btnPlay').hidden = true; $('#btnStop').hidden = false;
+    playing = true;
+    try {
+      await playWithElement(blob);
+    } catch (e) {
+      try {
+        await playWithWebAudio(blob);
+      } catch (e2) {
+        playing = false;
+        $('#btnPlay').hidden = false; $('#btnStop').hidden = true;
+        throw new Error('المتصفح مش قادر يشغّل الصوت. جرّب تضغط اسمع تاني، أو استخدم صوت المتصفح.');
+      }
+    }
   }
   function speakFallback(text) {
     const u = new SpeechSynthesisUtterance(text);
@@ -447,10 +482,14 @@ ${out.story}
       $('#audioState').textContent = `بجهّز الصوت… (${i}/${n})`;
     });
     currentAudio = blob;
-    await idbPut('audio', { id: current.id, blob });
-    current.hasAudio = true;
-    await idbPut('stories', current);
-    $('#audioState').textContent = 'الصوت جاهز ومحفوظ على جهازك.';
+    try {
+      await idbPut('audio', { id: current.id, blob });
+      current.hasAudio = true;
+      await idbPut('stories', current);
+      $('#audioState').textContent = 'الصوت جاهز ومحفوظ على جهازك.';
+    } catch (e) {
+      $('#audioState').textContent = 'الصوت جاهز، بس مساحة الجهاز مش كفاية لحفظه. هيشتغل دلوقتي وهيتولد تاني لما تحتاجه.';
+    }
     return blob;
   }
 
@@ -522,10 +561,10 @@ ${out.story}
         $('#loadTitle').textContent = 'بنجهّز الصوت…';
         $('#loadSub').textContent = 'الصوت بياخد حوالي دقيقة';
         try {
-          const blob = await ensureAudio();
+          await ensureAudio();
           show('story');
           $('#loadBar').style.width = '100%';
-          await playBlob(blob);
+          toast('القصة جاهزة — اضغط «اسمع القصة» عشان تسمعها', 5000);
         } catch (err) {
           show('story');
           $('#audioState').textContent = 'الصوت مالوش مزاج دلوقتي: ' + err.message + ' — تقدر تسمع بصوت المتصفح.';
@@ -547,6 +586,7 @@ ${out.story}
     $('#model').value = S.model;
     $('#autoAudio').checked = !!S.autoAudio;
     $('#sheet').hidden = false;
+    showDiag();
     const vs = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
     const ar = vs.filter((v) => /^ar/i.test(v.lang));
     $('#voiceSupport').textContent = ar.length
@@ -554,6 +594,22 @@ ${out.story}
       : 'مفيش صوت عربي في المتصفح ده — الصوت هييجي من جوجل.';
   }
   function closeSheet() { $('#sheet').hidden = true; }
+
+  async function showDiag() {
+    const el = $('#diag');
+    if (!el) return;
+    const parts = [];
+    parts.push('المتصفح: ' + (navigator.userAgent || '').slice(0, 90));
+    parts.push('تسجيل فيديو: ' + (window.MediaRecorder ? 'متاح' : 'غير متاح') + (window.HekayaVideo ? ' · النوع: ' + (window.HekayaVideo.pickMime() || 'مفيش') : ''));
+    parts.push('صوت: ' + ((window.AudioContext || window.webkitAudioContext) ? 'متاح' : 'غير متاح'));
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const e = await navigator.storage.estimate();
+        parts.push('مساحة: ' + Math.round((e.usage || 0) / 1048576) + ' ميجا مستخدمة من ' + Math.round((e.quota || 0) / 1048576) + ' ميجا');
+      }
+    } catch (e) {}
+    el.textContent = parts.join('\n');
+  }
 
   /* ---------------- install ---------------- */
   let installEvt = null;
