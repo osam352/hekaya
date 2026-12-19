@@ -95,7 +95,16 @@
 6. النهاية هادية وبطيئة ومريحة تساعد على النوم. العبرة توصل من غير وعظ مباشر ومن غير كلمة «العبرة».
 7. ممنوع خوف أو عنف أو موت أو وحوش. ممنوع إيموجي جوه النص. ممنوع أي إشارة إن القصة دي من ذكاء اصطناعي.
 8. العنوان قصير وحلو (من ٤ لـ ٦ كلمات).
-9. قسّم القصة لـ ٥ مشاهد بالترتيب، كل مشهد جزء من نص القصة نفسه (جملتين لتلاتة)، ولكل مشهد وصف صورة بالإنجليزي لرسام: يبدأ بـ "children's book illustration, soft watercolor, warm colors" ويكمل بتفاصيل المشهد، وينتهي بـ "no text".
+9. قسّم القصة لـ ٧ مشاهد بالترتيب (٦ لو القصة قصيرة)، كل مشهد جملة أو جملتين من نص القصة نفسه.
+10. لكل مشهد اختار من القوايم دي بالظبط:
+   kind: bedroom أو kitchen أو street أو garden أو school أو park
+   night: true أو false
+   people: من شخص لاتنين، كل واحد {role, expr, pose}
+      role: child أو mother أو father أو grandma أو friend أو teacher
+      expr: happy أو sad أو scared أو surprised أو calm أو proud أو sleep
+      pose: stand أو sit أو walk أو sleep
+   props: من غير تكرار، من: car, vase, book, ball, door, moon
+   «${name}» لازم يكون role=child في كل مشهد تقريبًا.
 
 رجّع JSON بس، من غير أي كلام قبله أو بعده.`;
   }
@@ -110,8 +119,25 @@
         type: 'array',
         items: {
           type: 'object',
-          properties: { text: { type: 'string' }, image_prompt: { type: 'string' } },
-          required: ['text', 'image_prompt']
+          properties: {
+            text: { type: 'string' },
+            kind: { type: 'string', enum: ['bedroom', 'kitchen', 'street', 'garden', 'school', 'park'] },
+            night: { type: 'boolean' },
+            people: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  role: { type: 'string', enum: ['child', 'mother', 'father', 'grandma', 'friend', 'teacher'] },
+                  expr: { type: 'string', enum: ['happy', 'sad', 'scared', 'surprised', 'calm', 'proud', 'sleep'] },
+                  pose: { type: 'string', enum: ['stand', 'sit', 'walk', 'sleep'] }
+                },
+                required: ['role', 'expr', 'pose']
+              }
+            },
+            props: { type: 'array', items: { type: 'string' } }
+          },
+          required: ['text', 'kind', 'night', 'people', 'props']
         }
       }
     },
@@ -174,7 +200,7 @@
     return out;
   }
 
-  async function extendStory(out, name, signal) {
+  async function extendStory(out, name, signal, attempt = 1) {
     const words = out.story.split(/\s+/).filter(Boolean).length;
     if (words >= 330) return out;
     try {
@@ -190,7 +216,7 @@ ${out.story}
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
         body: JSON.stringify(body), signal
       });
-      if (!r.ok) return out;
+      if (!r.ok) { if (r.status >= 500 && attempt < 3) { await new Promise((x) => setTimeout(x, 1500)); return extendStory(out, name, signal, attempt + 1); } return out; }
       const d = await r.json();
       const txt = d?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
       const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
@@ -318,9 +344,60 @@ ${out.story}
     $('#moralLine').textContent = rec.moral ? '🌟 ' + rec.moral : '';
     $('#moralLine').hidden = !rec.moral;
     $('#audioState').textContent = audioBlob ? 'الصوت جاهز ومحفوظ على جهازك.' : '';
+    renderScenes(rec.scenes || []);
+    $('#videoBox').hidden = true;
+    $('#videoState').textContent = '';
     $('#btnPlay').textContent = audioBlob ? '▶️ اسمع القصة' : '🔊 اسمع القصة (بيتجهز أول مرة)';
     $('#btnPlay').hidden = false; $('#btnStop').hidden = true;
     show('story');
+  }
+
+  function renderScenes(scenes) {
+    const box = $('#sceneStrip');
+    box.innerHTML = '';
+    if (!scenes.length || !window.HekayaScenes) return;
+    scenes.slice(0, 8).forEach((sc) => {
+      const cv = document.createElement('canvas');
+      cv.width = 320; cv.height = 180;
+      try { window.HekayaScenes.render(cv.getContext('2d'), 320, 180, sc); } catch (e) {}
+      box.appendChild(cv);
+    });
+  }
+
+  let lastVideo = null;
+
+  async function makeVideo(short) {
+    if (!current) return;
+    if (!window.HekayaVideo) { toast('مكوّن الفيديو مش محمّل.'); return; }
+    const btn = $('#btnVideo'), btnS = $('#btnVideoShort');
+    btn.disabled = true; if (btnS) btnS.disabled = true;
+    $('#videoBox').hidden = true;
+    try {
+      const blobAudio = currentAudio || (S.key ? await ensureAudio() : null);
+      $('#videoState').textContent = 'بنصوّر الفيديو… سيب الشاشة مفتوحة.';
+      const res = await window.HekayaVideo.record({
+        title: current.title, child: current.child, moral: current.moral,
+        scenes: current.scenes || [], audioBlob: blobAudio,
+        maxSeconds: short ? 30 : 0,
+        onProgress: (p) => { $('#videoState').textContent = 'بنصوّر الفيديو… ' + Math.round(p * 100) + '%'; }
+      });
+      lastVideo = res;
+      const ext = res.mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+      const url = URL.createObjectURL(res.blob);
+      const v = $('#videoPreview');
+      v.src = url;
+      const dl = $('#videoDownload');
+      dl.href = url;
+      dl.download = ('hekaya-' + (current.title || 'story')).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) + '.' + ext;
+      dl.textContent = '⬇️ نزّل الفيديو (' + ext.toUpperCase() + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' ميجا)';
+      $('#videoBox').hidden = false;
+      $('#videoState').textContent = 'الفيديو جاهز.';
+      $('#videoMeta').textContent = 'المدة ' + Math.round(res.seconds) + ' ثانية · النوع ' + res.mime;
+    } catch (e) {
+      $('#videoState').textContent = 'الفيديو مش اتعمل: ' + e.message;
+    } finally {
+      btn.disabled = false; if (btnS) btnS.disabled = false;
+    }
   }
 
   async function ensureAudio() {
@@ -515,6 +592,8 @@ ${out.story}
       }
     };
     $('#btnStop').onclick = stopAudio;
+    $('#btnVideo').onclick = () => makeVideo(false);
+    $('#btnVideoShort').onclick = () => makeVideo(true);
     $('#btnCancel').onclick = () => { abortCtl && abortCtl.abort(); stopAudio(); show('home'); };
     updateKeyHint();
 

@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="moon"></div><div class="stars"></div></div>
@@ -94,11 +94,24 @@
       <p id="storyMeta" class="muted small"></p>
       <div id="storyText" class="story-text"></div>
       <p id="moralLine" class="moral"></p>
+      <div id="sceneStrip" class="scene-strip"></div>
+
       <div class="player">
         <button id="btnPlay" class="primary">▶️ اسمع القصة</button>
         <button id="btnStop" class="ghost" hidden>⏸ وقف</button>
       </div>
       <p id="audioState" class="hint"></p>
+      <div class="row">
+        <button id="btnVideo" class="primary video-btn">🎬 اعمل فيديو</button>
+      </div>
+      <p id="videoState" class="hint"></p>
+      <div id="videoBox" class="video-box" hidden>
+        <video id="videoPreview" controls playsinline></video>
+        <a id="videoDownload" class="primary dl" download>⬇️ نزّل الفيديو</a>
+        <button id="btnVideoShort" class="ghost small">🎞 معاينة ٣٠ ثانية</button>
+        <p class="hint tiny" id="videoMeta"></p>
+      </div>
+
       <div class="row">
         <button id="btnNew" class="ghost">✍️ قصة جديدة</button>
         <button id="btnDelete" class="ghost danger">🗑 امسح</button>
@@ -159,6 +172,9 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="app.js?v=8"></script>
+<script src="scenes.js"></script>
+<script src="figures.js"></script>
+<script src="video.js"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

@@ -1,0 +1,157 @@
+/* حكاية — تركيب الفيديو في المتصفح: canvas + الصوت + MediaRecorder */
+(() => {
+  'use strict';
+  const W = 1280, H = 720;
+
+  function pickMime() {
+    const cands = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=h264,aac',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    for (const m of cands) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+    }
+    return '';
+  }
+
+  function wrapText(ctx, text, maxW) {
+    const words = text.split(/\s+/).filter(Boolean);
+    const lines = []; let cur = '';
+    for (const w of words) {
+      const t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; }
+      else cur = t;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function drawTitle(ctx, t, title, child) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#12132b'); g.addColorStop(1, '#2b2350');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 60; i++) {
+      const x = (i * 97) % W, y = (i * 53) % (H * 0.75);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.5 * Math.abs(Math.sin(i + t))) + ')';
+      ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = '#ffe6a6'; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.30, 52 + Math.sin(t * 1.2) * 4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#2b2350'; ctx.beginPath(); ctx.arc(W * 0.52, H * 0.285, 46, 0, 7); ctx.fill();
+    ctx.textAlign = 'center'; ctx.direction = 'rtl';
+    ctx.fillStyle = '#fff6e8';
+    ctx.font = '700 58px Tajawal, system-ui, sans-serif';
+    ctx.fillText(title, W / 2, H * 0.56);
+    ctx.font = '500 34px Tajawal, system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,246,232,.75)';
+    ctx.fillText('حكاية ' + (child || ''), W / 2, H * 0.66);
+  }
+
+  function drawEnd(ctx, t, moral) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1a1b3d'); g.addColorStop(1, '#3b2a4a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.direction = 'rtl';
+    ctx.fillStyle = '#ffe6a6';
+    ctx.font = '700 72px Tajawal, system-ui, sans-serif';
+    ctx.fillText('النهاية', W / 2, H * 0.44);
+    if (moral) {
+      ctx.font = '500 32px Tajawal, system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255,246,232,.85)';
+      const lines = wrapText(ctx, moral, W * 0.78);
+      lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, W / 2, H * 0.58 + i * 46));
+    }
+    ctx.font = '500 26px Tajawal, system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,246,232,.5)';
+    ctx.fillText('حكاية', W / 2, H * 0.90);
+  }
+
+  function drawScene(ctx, sc, tLocal, dur) {
+    const k = tLocal / dur;
+    const zoom = 1.02 + 0.06 * k;
+    const panX = (k - 0.5) * 26;
+    ctx.save();
+    ctx.translate(W / 2 + panX, H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W / 2, -H / 2);
+    window.HekayaScenes.render(ctx, W, H, sc);
+    ctx.restore();
+    // caption
+    if (sc.text) {
+      const a = Math.min(1, Math.min(tLocal, dur - tLocal) / 0.5);
+      ctx.globalAlpha = Math.max(0, a);
+      const lines = wrapText(Object.assign(ctx, { font: '500 30px Tajawal, system-ui, sans-serif' }) && ctx, sc.text, W * 0.82).slice(0, 3);
+      const boxH = 34 + lines.length * 44;
+      ctx.fillStyle = 'rgba(12,10,28,.55)';
+      ctx.beginPath(); ctx.roundRect(W * 0.07, H - boxH - 26, W * 0.86, boxH, 18); ctx.fill();
+      ctx.textAlign = 'center'; ctx.direction = 'rtl';
+      ctx.fillStyle = '#fff6e8'; ctx.font = '500 30px Tajawal, system-ui, sans-serif';
+      lines.forEach((l, i) => ctx.fillText(l, W / 2, H - boxH + 20 + i * 44));
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  async function record(opts) {
+    const { title, child, moral, scenes, audioBlob, onProgress, maxSeconds, canvas } = opts;
+    const mime = pickMime();
+    if (!mime) throw new Error('المتصفح ده مش بيدعم تسجيل الفيديو.');
+    const cv = canvas || document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    const actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') await actx.resume();
+    const buf = audioBlob ? await actx.decodeAudioData(await audioBlob.arrayBuffer()) : null;
+    const audioDur = buf ? buf.duration : (maxSeconds || 20);
+    const sceneDur = Math.max(3, Math.min(9, audioDur / Math.max(1, (scenes || []).length)));
+
+    const dest = actx.createMediaStreamDestination();
+    const stream = cv.captureStream(30);
+    dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2600000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+
+    const titleDur = 2.6, endDur = 3.0;
+    const bodyDur = maxSeconds ? Math.min(maxSeconds, audioDur) : audioDur;
+    const total = titleDur + bodyDur + endDur;
+
+    let src = null;
+    if (buf) { src = actx.createBufferSource(); src.buffer = buf; src.connect(dest); }
+
+    const t0 = performance.now();
+    rec.start(250);
+    if (src) src.start(actx.currentTime + titleDur);
+    if (maxSeconds && src) { try { src.stop(actx.currentTime + titleDur + bodyDur); } catch (e) {} }
+
+    await new Promise((resolve) => {
+      const loop = () => {
+        const el = (performance.now() - t0) / 1000;
+        if (el < titleDur) drawTitle(ctx, el, title, child);
+        else if (el < titleDur + bodyDur) {
+          const tBody = el - titleDur;
+          const idx = Math.min((scenes || []).length - 1, Math.floor(tBody / sceneDur));
+          const sc = (scenes && scenes[idx]) || { kind: 'bedroom' };
+          drawScene(ctx, sc, tBody - idx * sceneDur, sceneDur);
+        } else if (el < total) drawEnd(ctx, el - titleDur - bodyDur, moral);
+        else { drawEnd(ctx, 0, moral); }
+        onProgress && onProgress(Math.min(1, el / total));
+        if (el >= total) { resolve(); return; }
+        requestAnimationFrame(loop);
+      };
+      loop();
+    });
+
+    await new Promise((r) => setTimeout(r, 350));
+    rec.stop();
+    const blob = await new Promise((res) => { rec.onstop = () => res(new Blob(chunks, { type: mime.split(';')[0] })); });
+    try { if (src) src.stop(); } catch (e) {}
+    actx.close();
+    return { blob, mime, seconds: total };
+  }
+
+  window.HekayaVideo = { record, pickMime, W, H };
+})();
