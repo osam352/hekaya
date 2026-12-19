@@ -45,7 +45,7 @@
     ctx.font = '800 84px Tajawal, system-ui, sans-serif';
     let lines = wrap(ctx, title, W * 0.86).slice(0, 2);
     if (lines.length === 1) { ctx.font = '800 96px Tajawal, system-ui, sans-serif'; lines = wrap(ctx, title, W * 0.86).slice(0, 2); }
-    const baseY = H - 96 - (lines.length - 1) * 100;
+    const baseY = H - 140 - (lines.length - 1) * 100;
     lines.forEach((l, i) => {
       ctx.fillStyle = 'rgba(0,0,0,.35)';
       ctx.fillText(l, W - 74, baseY + i * 100 + 6);
@@ -56,7 +56,7 @@
     // سطر صغير
     ctx.font = '600 34px Tajawal, system-ui, sans-serif';
     ctx.fillStyle = 'rgba(255,246,232,.82)';
-    ctx.fillText((child ? 'قصة ' + child : 'قصة') + (topic ? ' · ' + topic : ''), W - 78, H - 42);
+    ctx.fillText((child ? 'قصة ' + child : 'قصة') + (topic ? ' · ' + topic : ''), W - 78, H - 56);
     return cv;
   }
 
