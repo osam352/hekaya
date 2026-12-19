@@ -8,7 +8,7 @@
   const TTS_MODEL = 'gemini-2.5-flash-preview-tts';
 
   /* ---------------- settings ---------------- */
-  const DEFAULTS = { key: '', voice: 'Leda', model: 'gemini-3.5-flash', autoAudio: true };
+  const DEFAULTS = { key: '', voice: 'Leda', model: 'gemini-3.5-flash-lite', autoAudio: true };
   const loadSettings = () => {
     try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('hekaya.settings') || '{}')); }
     catch { return { ...DEFAULTS }; }
@@ -121,6 +121,20 @@
 
   /* ---------------- gemini text ---------------- */
   async function generateStory(name, age, topic, signal) {
+    try {
+      return await callModel(S.model, name, age, topic, signal);
+    } catch (e) {
+      if (S.model !== 'gemini-3.5-flash-lite' && !/مفتاح|الحد/.test(e.message)) {
+        return await callModel('gemini-3.5-flash-lite', name, age, topic, signal);
+      }
+      throw e;
+    }
+  }
+
+  async function callModel(model, name, age, topic, signal) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 95000);
+    if (signal) signal.addEventListener('abort', () => ctl.abort());
     const body = {
       contents: [{ role: 'user', parts: [{ text: buildPrompt(name, age, topic) }] }],
       generationConfig: {
@@ -130,12 +144,18 @@
         maxOutputTokens: 4096
       }
     };
-    const r = await fetch(`${API}/${S.model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
-      body: JSON.stringify(body),
-      signal
-    });
+    let r;
+    try {
+      r = await fetch(`${API}/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
+        body: JSON.stringify(body),
+        signal: ctl.signal
+      });
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('الموديل اتأخر أوي. جرب تاني، أو اختار الموديل السريع من الإعدادات.');
+      throw new Error('مش قادر أوصل لجوجل. اتأكد من النت وجرب تاني.');
+    } finally { clearTimeout(timer); }
     if (!r.ok) throw new Error(await apiError(r));
     const d = await r.json();
     const txt = d?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
