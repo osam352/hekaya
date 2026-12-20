@@ -37,11 +37,11 @@
       '«أحد أحد» النص ما فسّرهاش. تفسيرها بالتوحيد فهم صحيح، بس مش كلام المصدر.'
     ],
     scenes: [
-      { text: 'مكة قبل الهجرة: قبيلة بتحمي، ومستضعفين مالهمش ظهر.', kind: 'street', night: false, props: ['door', 'palm'], people: [{ role: 'child', expr: 'calm', pose: 'walk', back: true, at: 0.3 }] },
+      { text: 'مكة قبل الهجرة: قبيلة بتحمي، ومستضعفين مالهمش ظهر.', kind: 'oldtown', night: false, props: ['door', 'palm'], people: [{ role: 'child', expr: 'calm', pose: 'walk', back: true, at: 0.3 }] },
       { text: 'بطحاء مكة وقت الظهيرة، والشمس في نص السما.', kind: 'desert', night: false, props: ['palm'], people: [] },
       { text: 'الصخرة على الصدر، وكلمة واحدة تحت الشمس: أحد… أحد.', kind: 'desert', night: false, props: ['rock'], people: [{ role: 'child', expr: 'calm', pose: 'sit', back: true, at: 0.5 }] },
-      { text: 'ورقة بن نوفل يمرّ ويسمع الكلمة.', kind: 'street', night: false, props: ['door'], people: [{ role: 'father', expr: 'calm', pose: 'walk', back: true, at: 0.38 }] },
-      { text: 'أبو بكر: عرض تجاري، وغلام بدل غلام.', kind: 'street', night: false, props: ['door', 'palm'], people: [{ role: 'friend', expr: 'calm', pose: 'stand', back: true, at: 0.34 }, { role: 'child', expr: 'calm', pose: 'sit', back: true, at: 0.66 }] },
+      { text: 'ورقة بن نوفل يمرّ ويسمع الكلمة.', kind: 'oldtown', night: false, props: ['door'], people: [{ role: 'father', expr: 'calm', pose: 'walk', back: true, at: 0.38 }] },
+      { text: 'أبو بكر: عرض تجاري، وغلام بدل غلام.', kind: 'oldtown', night: false, props: ['door', 'palm'], people: [{ role: 'friend', expr: 'calm', pose: 'stand', back: true, at: 0.34 }, { role: 'child', expr: 'calm', pose: 'sit', back: true, at: 0.66 }] },
       { text: 'وبعدها… بلال يؤذّن.', kind: 'mosque', night: true, props: [], people: [{ role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.5 }] }
     ]
   };

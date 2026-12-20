@@ -220,6 +220,27 @@
       else { ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(W * 0.86, H * 0.16, H * 0.06, 0, 7); ctx.fill(); }
       const fl = ['#e35d6a', '#f2b134', '#c86dd7', '#ff8fa3'];
       for (let i = 0; i < 9; i++) { ctx.fillStyle = fl[i % 4]; ctx.beginPath(); ctx.arc(W * (0.36 + i * 0.065), H * (0.86 + (i % 3) * 0.03), 7, 0, 7); ctx.fill(); }
+    } else if (kind === 'oldtown') {
+      const sky = night ? '#1b2450' : '#cfe4f4';
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.70);
+      if (!night) { ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(W * 0.82, H * 0.16, H * 0.055, 0, 7); ctx.fill(); }
+      const earth = night ? '#8a6a4a' : '#c9a06b';
+      ctx.fillStyle = night ? '#6b4f3a' : '#a97f56'; ctx.fillRect(0, H * 0.70, W, H * 0.30);
+      const walls = night ? ['#8a6a4a', '#7a5b3f', '#96754f'] : ['#d9b183', '#c99a6b', '#e0bd93'];
+      for (let i = 0; i < 5; i++) {
+        const x = W * (0.02 + i * 0.195), w = W * 0.17, h = H * (0.18 + (i % 3) * 0.07);
+        ctx.fillStyle = walls[i % 3];
+        P(ctx, x, H * 0.70 - h, w, h, 3); ctx.fill();
+        // فتحة باب
+        ctx.fillStyle = night ? '#4a3527' : '#7a5a3c';
+        P(ctx, x + w * 0.36, H * 0.70 - h * 0.55, w * 0.26, h * 0.55, 3); ctx.fill();
+        // فتحة شباك صغيرة
+        ctx.fillStyle = night ? '#f2d79a' : '#8a6a4a';
+        P(ctx, x + w * 0.14, H * 0.70 - h * 0.78, w * 0.13, h * 0.16, 2); ctx.fill();
+      }
+      // حصى وأرض ترابية
+      ctx.fillStyle = night ? 'rgba(0,0,0,.10)' : 'rgba(120,90,60,.18)';
+      for (let i = 0; i < 26; i++) { ctx.beginPath(); ctx.arc(W * ((i * 37 % 100) / 100), H * (0.74 + (i % 7) * 0.035), 3 + (i % 3), 0, 7); ctx.fill(); }
     } else if (kind === 'desert') {
       const sky = night ? '#1b2450' : '#cfe4f4';
       ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.70);
