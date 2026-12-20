@@ -100,62 +100,149 @@
   }
 
   /* ---------------- TTS ---------------- */
-  function splitSentences(text) {
-    const parts = text.replace(/\r/g, '').split(/(?<=[.!؟…])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
-    const chunks = []; let cur = '';
-    for (const p of parts) {
-      if ((cur + ' ' + p).length > 1100 && cur) { chunks.push(cur.trim()); cur = p; }
-      else cur += (cur ? ' ' : '') + p;
+  // تقسيم على حدود الجمل: ممنوع نقطع جملة في نصها.
+  // المقاطع قصيرة (٢٠٠–٣٠٠ حرف) لأن الطلبات الطويلة بترجع صوت مقطوع.
+  const MAX_SEG = 260;
+
+  function splitForTTS(text) {
+    const clean = (text || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ');
+    const sents = clean.split(/(?<=[.!؟…])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+    const out = [];
+    let cur = '';
+    const pushCur = () => { if (cur.trim()) { out.push(cur.trim()); cur = ''; } };
+    for (const s of sents) {
+      let pieces = [s];
+      if (s.length > MAX_SEG + 60) {
+        // جملة طويلة: نقسمها عند الفاصلة فقط
+        pieces = s.split(/(?<=،)\s+/).filter(Boolean);
+      }
+      for (const p of pieces) {
+        if (cur && (cur.length + 1 + p.length) > MAX_SEG) pushCur();
+        cur = cur ? cur + ' ' + p : p;
+      }
     }
-    if (cur.trim()) chunks.push(cur.trim());
-    return chunks;
-  }
-
-  function wavFromParts(parts, rate) {
-    const len = parts.reduce((a, b) => a + b.length, 0);
-    const header = new ArrayBuffer(44);
-    const v = new DataView(header);
-    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-    w(0, 'RIFF'); v.setUint32(4, 36 + len, true); w(8, 'WAVE');
-    w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, 'data'); v.setUint32(40, len, true);
-    return new Blob([header].concat(parts), { type: 'audio/wav' });
-  }
-
-  function b64ToBytes(b64) {
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    pushCur();
     return out;
   }
 
-  async function synthesize(text, voice, onProgress) {
-    const chunks = splitSentences(text);
-    const bufs = []; let rate = 24000;
-    for (let i = 0; i < chunks.length; i++) {
-      onProgress && onProgress(i + 1, chunks.length);
-      const body = {
-        contents: [{ parts: [{ text: `اقرأ النص ده بصوت دافئ هادي بالعامية المصرية، زي أم بتحكي لابنها قبل النوم، ببطء وبحنية:\n${chunks[i]}` }] }],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
-        }
-      };
+  function pcmToAudioBuffer(ctx, bytes, rate) {
+    const n = Math.floor(bytes.length / 2);
+    const buf = ctx.createBuffer(1, n, rate);
+    const ch = buf.getChannelData(0);
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+    return buf;
+  }
+
+  function resampleTo(ctx, buf, rate) {
+    if (buf.sampleRate === rate) return Promise.resolve(buf);
+    const len = Math.max(1, Math.ceil(buf.duration * rate));
+    const off = new OfflineAudioContext(1, len, rate);
+    const src = off.createBufferSource();
+    src.buffer = buf; src.connect(off.destination); src.start(0);
+    return off.startRendering();
+  }
+
+  function wavFromFloat(ch, rate) {
+    const len = ch.length;
+    const header = new ArrayBuffer(44);
+    const v = new DataView(header);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); w(8, 'WAVE');
+    w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, len * 2, true);
+    const pcm = new Int16Array(len);
+    for (let i = 0; i < len; i++) {
+      const s = Math.max(-1, Math.min(1, ch[i]));
+      pcm[i] = s < 0 ? s * 32768 : s * 32767;
+    }
+    return new Blob([header, pcm], { type: 'audio/wav' });
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function ttsChunk(text, voice) {
+    const body = {
+      contents: [{ parts: [{ text: 'اقرأ النص ده بصوت دافئ هادي بالعامية المصرية، زي راوي بيحكي حكاية، ببطء وبحنية:\n' + text }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+      }
+    };
+    let lastErr = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
       const r = await fetch(`${API}/${TTS_MODEL}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
         body: JSON.stringify(body)
       });
-      if (!r.ok) throw new Error(await apiError(r));
-      const d = await r.json();
-      const part = d?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
-      if (!part) throw new Error('الصوت مرجعش من جوجل.');
-      const m = /rate=(\d+)/.exec(part.inlineData.mimeType || '');
-      if (m) rate = parseInt(m[1], 10);
-      bufs.push(b64ToBytes(part.inlineData.data));
+      if (r.ok) {
+        const d = await r.json();
+        const part = d?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+        if (!part) throw new Error('الصوت مرجعش من جوجل.');
+        const m = /rate=(\d+)/.exec(part.inlineData.mimeType || '');
+        return { bytes: b64ToBytes(part.inlineData.data), rate: m ? parseInt(m[1], 10) : 24000 };
+      }
+      lastErr = await apiError(r);
+      if (r.status === 429 || r.status === 503 || r.status === 500) { await sleep(2500 * (attempt + 1)); continue; }
+      throw new Error(lastErr);
     }
-    return wavFromParts(bufs, rate);
+    throw new Error(lastErr || 'الصوت مش راضي يتولد دلوقتي.');
+  }
+
+  function longestSilence(ch, rate) {
+    const win = Math.floor(rate * 0.05);
+    let run = 0, best = 0, quiet = 0;
+    for (let i = 0; i < ch.length; i += win) {
+      let peak = 0;
+      const end = Math.min(ch.length, i + win);
+      for (let j = i; j < end; j += 8) peak = Math.max(peak, Math.abs(ch[j]));
+      if (peak < 0.006) { quiet += win; run += win; if (run > best) best = run; } else run = 0;
+    }
+    return { longest: best / rate, quietRatio: quiet / ch.length };
+  }
+
+  async function synthesize(text, voice, onProgress) {
+    const chunks = splitForTTS(text);
+    const RATE = 44100;
+    const actx = new (window.AudioContext || window.webkitAudioContext)();
+    const parts = [];
+    for (let i = 0; i < chunks.length; i++) {
+      onProgress && onProgress(i + 1, chunks.length);
+      const { bytes, rate } = await ttsChunk(chunks[i], voice);
+      const buf = pcmToAudioBuffer(actx, bytes, rate);
+      parts.push(await resampleTo(actx, buf, RATE));
+    }
+    try { actx.close(); } catch (e) {}
+
+    const gap = Math.floor(RATE * 0.16);   // فراغ قصير بين المقاطع
+    const tail = Math.floor(RATE * 0.30);
+    const total = parts.reduce((a, b) => a + b.length, 0) + gap * Math.max(0, parts.length - 1) + tail;
+    const out = new Float32Array(total);
+    let o = 0;
+    parts.forEach((p, i) => {
+      const d = p.getChannelData(0);
+      // وصل ناعم: ٣٠ مللي في أول وآخر كل مقطع عشان مفيش طقطقة
+      const fade = Math.floor(RATE * 0.03);
+      for (let j = 0; j < d.length; j++) {
+        let g = 1;
+        if (j < fade) g = j / fade;
+        else if (j > d.length - fade) g = (d.length - j) / fade;
+        out[o + j] = d[j] * g;
+      }
+      o += d.length;
+      if (i < parts.length - 1) o += gap;
+    });
+
+    // فحص آلي قبل الحفظ
+    const words = (text.match(/\S+/g) || []).length;
+    const dur = out.length / RATE;
+    const expected = words / 2.2;
+    const { longest, quietRatio } = longestSilence(out, RATE);
+    if (dur < expected * 0.6) throw new Error('الصوت طلع أقصر من المتوقع (' + Math.round(dur) + 'ث بدل ~' + Math.round(expected) + 'ث) — مش هنحفظه. جرب تاني.');
+    if (longest > 2.5 || quietRatio > 0.45) throw new Error('الصوت فيه فترات سكوت طويلة (' + longest.toFixed(1) + 'ث) — مش هنحفظه. جرب تاني.');
+    return wavFromFloat(out, RATE);
   }
 
   /* ---------------- player ---------------- */
