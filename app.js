@@ -245,7 +245,7 @@
     // فحص آلي قبل الحفظ
     const words = (text.match(/\S+/g) || []).length;
     const dur = out.length / RATE;
-    const expected = words / 2.2;
+    const expected = words / 1.6;
     const { longest, quietRatio } = longestSilence(out, RATE);
     if (dur < expected * 0.6) throw new Error('الصوت طلع أقصر من المتوقع (' + Math.round(dur) + 'ث بدل ~' + Math.round(expected) + 'ث) — مش هنحفظه. جرب تاني.');
     if (longest > 2.5 || quietRatio > 0.45) throw new Error('الصوت فيه فترات سكوت طويلة (' + longest.toFixed(1) + 'ث) — مش هنحفظه. جرب تاني.');
