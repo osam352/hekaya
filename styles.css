@@ -122,3 +122,12 @@ button{font-family:inherit;cursor:pointer;border:none}
 .sa-item .ic{font-size:22px}
 .sa-item .t{font-weight:800;font-size:16px}
 .sa-item .d{font-size:12px;color:var(--muted)}
+
+/* مرجع الصحابة */
+.ref-tools{margin:0 0 12px}
+.ref-tools input{width:100%;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-family:inherit;font-size:15px;color:#1b1b2f}
+.ref-tools .chips{margin-top:10px}
+.entry-bio{margin:6px 0 4px;padding-inline-start:18px}
+.entry-bio li{margin:6px 0;line-height:1.8}
+#view-entry h3{margin:16px 0 6px}
+#btnEntryStory{margin:6px 0 4px}

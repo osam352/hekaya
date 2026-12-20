@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=13">
+<link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="moon"></div><div class="stars"></div></div>
@@ -30,8 +30,38 @@
 <main>
   <!-- SAHABA (الرئيسية) -->
   <section id="view-sahaba" class="view active">
-    <div class="hero"><h1>قصص الصحابة</h1><p>حكايات حقيقية، كل واحدة بمصدرها. مفيش تفاصيل من عندنا.</p></div>
+    <div class="hero"><h1>الصحابة</h1><p>مرجع مختصر: الاسم والنسب، وأبرز المواقف الموثقة، والوفاة، والمصادر. مفيش تفاصيل من عندنا.</p></div>
+    <div class="ref-tools">
+      <input id="refSearch" type="search" placeholder="ابحث باسم الصحابي…" autocomplete="off">
+      <div id="refChips" class="chips"></div>
+      <p id="refCount" class="hint tiny"></p>
+    </div>
     <div id="sahabaList" class="library"></div>
+  </section>
+
+  <!-- ENTRY -->
+  <section id="view-entry" class="view">
+    <div class="card">
+      <button id="btnEntryBack" class="ghost small">⬅️ الفهرس</button>
+      <h2 id="entryName" class="story-title"></h2>
+      <p id="entryNasab" class="muted small"></p>
+      <p id="entryMeta" class="muted small"></p>
+      <h3>أبرز المواقف الموثقة</h3>
+      <ul id="entryBio" class="entry-bio"></ul>
+      <div class="player">
+        <button id="btnEntryPlay" class="primary">🔊 اسمع</button>
+      </div>
+      <p id="entryAudioState" class="hint"></p>
+      <button id="btnEntryStory" class="primary" hidden>📖 القصة كاملة</button>
+      <div class="src-box">
+        <h3>المصادر</h3>
+        <ul id="entrySrc"></ul>
+        <div id="entryNotesBox" hidden>
+          <h3>ملاحظات</h3>
+          <ul id="entryNotes"></ul>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- STORY -->
@@ -124,6 +154,7 @@
 <script src="thumb.js?v=3"></script>
 <script src="uploader.js?v=2"></script>
 <script src="sahaba.js?v=4"></script>
-<script src="app.js?v=25"></script>
+<script src="ref.js?v=1"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

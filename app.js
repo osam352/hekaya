@@ -349,20 +349,79 @@
   }
 
   /* ---------------- library ---------------- */
+  /* ---------------- مرجع الصحابة ---------------- */
+  let refCat = 'all';
+  let refQuery = '';
+  let entryRec = null;
+  let entryAudio = null;
+
+  function normAr(x) {
+    return (x || '').replace(/[إأآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/[\u064B-\u0652\u0640]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function renderChips() {
+    const box = $('#refChips');
+    if (!box || !window.HEKAYA_REF_CATS) return;
+    box.innerHTML = '';
+    window.HEKAYA_REF_CATS.forEach((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (refCat === c.key ? ' on' : '');
+      b.textContent = c.label;
+      b.onclick = () => { refCat = c.key; renderChips(); renderSahaba(); };
+      box.appendChild(b);
+    });
+  }
+
   function renderSahaba() {
     const box = $('#sahabaList');
-    if (!box || !window.HEKAYA_SAHABA) return;
+    if (!box || !window.HEKAYA_REF) return;
+    const q = normAr(refQuery);
+    const list = window.HEKAYA_REF.filter((e) => {
+      if (refCat !== 'all' && e.cat !== refCat) return false;
+      if (!q) return true;
+      return normAr(e.name + ' ' + e.nasab).indexOf(q) >= 0;
+    });
     box.innerHTML = '';
-    window.HEKAYA_SAHABA.filter((s) => !s.draft).forEach((s) => {
+    const cnt = $('#refCount');
+    if (cnt) cnt.textContent = list.length + ' من ' + window.HEKAYA_REF.length + ' مدخل';
+    list.forEach((e) => {
       const el = document.createElement('div');
       el.className = 'sa-item';
       el.innerHTML = '<span class="ic">🕌</span><span class="info"><span class="t"></span><span class="d"></span></span><span class="ic">›</span>';
-      el.querySelector('.t').textContent = s.title;
-      el.querySelector('.d').textContent = s.person + ' · ' + s.tag + ' · ' + s.minutes + ' دقايق';
-      el.onclick = () => openSahaba(s);
+      el.querySelector('.t').textContent = e.name;
+      el.querySelector('.d').textContent = (e.islam || '') + (e.death ? ' · ' + e.death : '');
+      el.onclick = () => openEntry(e);
       box.appendChild(el);
     });
-    if (!box.children.length) box.innerHTML = '<p class="empty">مفيش قصص متاحة دلوقتي.</p>';
+    if (!list.length) box.innerHTML = '<p class="empty">مفيش نتايج بالاسم ده.</p>';
+  }
+
+  async function openEntry(e) {
+    if (!$('#view-entry')) return;
+    const catLabel = ((window.HEKAYA_REF_CATS || []).find((c) => c.key === e.cat) || {}).label || '';
+    $('#entryName').textContent = e.name;
+    $('#entryNasab').textContent = e.nasab;
+    $('#entryMeta').textContent = [catLabel, e.islam ? 'الإسلام: ' + e.islam : '', e.death ? 'الوفاة: ' + e.death : ''].filter(Boolean).join(' · ');
+    const bio = $('#entryBio'); bio.innerHTML = '';
+    (e.bio || []).forEach((t) => { const li = document.createElement('li'); li.textContent = t; bio.appendChild(li); });
+    const src = $('#entrySrc'); src.innerHTML = '';
+    (e.sources || []).forEach((t) => { const li = document.createElement('li'); li.textContent = t; src.appendChild(li); });
+    const nt = $('#entryNotes'); nt.innerHTML = '';
+    (e.notes || []).forEach((t) => { const li = document.createElement('li'); li.textContent = t; nt.appendChild(li); });
+    $('#entryNotesBox').hidden = !(e.notes && e.notes.length);
+    const st = (window.HEKAYA_SAHABA || []).find((x) => x.id === e.storyId);
+    const sb = $('#btnEntryStory');
+    sb.hidden = !st;
+    sb.onclick = () => { if (st) openSahaba(st); };
+    entryRec = { id: 'ref-' + e.id, title: e.name, story: e.name + '. ' + (e.bio || []).join(' ') };
+    entryAudio = null;
+    $('#entryAudioState').textContent = '';
+    $('#btnEntryPlay').textContent = '🔊 اسمع';
+    try { const a = await idbGet('audio', entryRec.id); if (a && a.blob) { entryAudio = a.blob; $('#entryAudioState').textContent = 'الصوت محفوظ على جهازك.'; } } catch (err) {}
+    stopAudio();
+    show('entry');
   }
 
   async function openSahaba(s) {
@@ -476,6 +535,30 @@
     $('#btnVideo').onclick = () => makeVideo(false);
     $('#btnVideoShort').onclick = () => makeVideo(true);
 
+    const rs = $('#refSearch');
+    if (rs) rs.oninput = (ev) => { refQuery = ev.target.value; renderSahaba(); };
+    const eb = $('#btnEntryBack');
+    if (eb) eb.onclick = () => { stopAudio(); renderSahaba(); show('sahaba'); };
+    const ep = $('#btnEntryPlay');
+    if (ep) ep.onclick = async () => {
+      if (!entryRec) return;
+      try {
+        if (entryAudio) { await playBlob(entryAudio); return; }
+        if (!S.key) { speakFallback(entryRec.story); return; }
+        const blob = await synthesize(entryRec.story, S.voice, (i, n) => {
+          $('#entryAudioState').textContent = 'بجهّز الصوت… (' + i + '/' + n + ')';
+        });
+        entryAudio = blob;
+        try { await idbPut('audio', { id: entryRec.id, blob }); } catch (err) {}
+        $('#entryAudioState').textContent = 'الصوت جاهز ومحفوظ على جهازك.';
+        await playBlob(blob);
+      } catch (err) {
+        $('#entryAudioState').textContent = 'الصوت مش جاهز: ' + err.message;
+        if (!S.key) speakFallback(entryRec.story);
+      }
+    };
+
+    renderChips();
     renderSahaba();
     show('sahaba');
 
