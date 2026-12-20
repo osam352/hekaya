@@ -159,6 +159,8 @@
   }
 
   /* ---------------- player ---------------- */
+  // مفتاح الكاش مربوط بالصوت: تغيير الصوت يولّد صوت جديد بدل ما يشغّل القديم
+  const audioKey = (id) => id + '@' + (S.voice || 'Charon');
   let actx = null, src = null, playing = false, usingSpeech = false;
   let audioEl = null, audioUrl = null;
   function stopAudio() {
@@ -347,7 +349,7 @@
     });
     currentAudio = blob;
     try {
-      await idbPut('audio', { id: current.id, blob });
+      await idbPut('audio', { id: audioKey(current.id), blob });
       current.hasAudio = true;
       await idbPut('stories', current);
       $('#audioState').textContent = 'الصوت جاهز ومحفوظ على جهازك.';
@@ -428,7 +430,7 @@
     entryAudio = null;
     $('#entryAudioState').textContent = '';
     $('#btnEntryPlay').textContent = '🔊 اسمع';
-    try { const a = await idbGet('audio', entryRec.id); if (a && a.blob) { entryAudio = a.blob; $('#entryAudioState').textContent = 'الصوت محفوظ على جهازك.'; } } catch (err) {}
+    try { const a = await idbGet('audio', audioKey(entryRec.id)); if (a && a.blob) { entryAudio = a.blob; $('#entryAudioState').textContent = 'الصوت محفوظ على جهازك.'; } } catch (err) {}
     stopAudio();
     show('entry');
   }
@@ -440,7 +442,7 @@
       scenes: s.scenes || [], sources: s.sources || [], notes: s.notes || [],
       curated: true, createdAt: Date.now(), hasAudio: false
     };
-    const a = await idbGet('audio', rec.id);
+    const a = await idbGet('audio', audioKey(rec.id));
     renderStory(rec, a ? a.blob : null);
   }
 
@@ -561,7 +563,7 @@
           $('#entryAudioState').textContent = 'بجهّز الصوت… (' + i + '/' + n + ')';
         });
         entryAudio = blob;
-        try { await idbPut('audio', { id: entryRec.id, blob }); } catch (err) {}
+        try { await idbPut('audio', { id: audioKey(entryRec.id), blob }); } catch (err) {}
         $('#entryAudioState').textContent = 'الصوت جاهز ومحفوظ على جهازك.';
         await playBlob(blob);
       } catch (err) {
