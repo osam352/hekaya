@@ -8,13 +8,22 @@
   const TTS_MODEL = 'gemini-2.5-flash-preview-tts';
 
   /* ---------------- settings ---------------- */
-  const DEFAULTS = { key: '', voice: 'Leda' };
+  const DEFAULTS = { key: '', voice: 'Charon' };
   const loadSettings = () => {
     try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('hekaya.settings') || '{}')); }
     catch { return { ...DEFAULTS }; }
   };
   let S = loadSettings();
+  // ترقية: الأصوات النسائية القديمة تتحول للصوت الرجالي الافتراضي
+  (function migrateVoice() {
+    const old = ['Leda', 'Kore', 'Aoede'];
+    if (!S.voice || old.indexOf(S.voice) >= 0) {
+      S.voice = 'Charon';
+      try { localStorage.setItem('hekaya.settings', JSON.stringify(S)); } catch (e) {}
+    }
+  })();
   const saveSettings = () => localStorage.setItem('hekaya.settings', JSON.stringify(S));
+  const NO_KEY_MSG = 'الصوت الرجالي محتاج مفتاح Gemini — شغّالين دلوقتي بصوت المتصفح كاحتياطي. حط المفتاح من ⚙️.';
 
   /* ---------------- toast ---------------- */
   let toastT;
@@ -512,7 +521,10 @@
         if (S.key) {
           const blob = await ensureAudio();
           await playBlob(blob);
-        } else { speakFallback(current.story); }
+        } else {
+          $('#audioState').textContent = NO_KEY_MSG;
+          speakFallback(current.story);
+        }
       } catch (err) {
         $('#audioState').textContent = 'الصوت مش جاهز: ' + err.message;
         if (!S.key) speakFallback(current.story);
@@ -544,7 +556,7 @@
       if (!entryRec) return;
       try {
         if (entryAudio) { await playBlob(entryAudio); return; }
-        if (!S.key) { speakFallback(entryRec.story); return; }
+        if (!S.key) { $('#entryAudioState').textContent = NO_KEY_MSG; speakFallback(entryRec.story); return; }
         const blob = await synthesize(entryRec.story, S.voice, (i, n) => {
           $('#entryAudioState').textContent = 'بجهّز الصوت… (' + i + '/' + n + ')';
         });
