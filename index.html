@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>حكاية — قصص قبل النوم</title>
-<meta name="description" content="حكاية: قصص أطفال بالعامية المصرية باسم طفلك، تتقرا بصوت دافئ قبل النوم.">
+<title>حكاية — قصص الصحابة</title>
+<meta name="description" content="حكاية: قصص الصحابة بالعامية المصرية، بصوت، وكل قصة بمصادرها.">
 <meta name="theme-color" content="#12132b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="moon"></div><div class="stars"></div></div>
@@ -23,74 +23,21 @@
 <header class="topbar">
   <div class="brand"><span class="logo">🌙</span><span>حكاية</span></div>
   <div class="top-actions">
-    <button id="btnSahaba" class="ghost" aria-label="الصحابة">🕌 الصحابة</button>
-    <button id="btnLibrary" class="ghost" aria-label="قصصي">📚 قصصي</button>
     <button id="btnSettings" class="ghost" aria-label="الإعدادات">⚙️</button>
   </div>
 </header>
 
 <main>
-  <!-- HOME -->
-  <section id="view-home" class="view active">
-    <div class="hero">
-      <h1>حكاية قبل النوم</h1>
-      <p>اكتب اسم طفلك واللي نفسه يسمعه… وهنحكيله قصة ٣ دقايق بالعامية، بصوت دافئ.</p>
-    </div>
-
-    <form id="form" class="card">
-      <label class="field">
-        <span>اسم الطفل</span>
-        <input id="childName" type="text" placeholder="مثلًا: يوسف" autocomplete="off" maxlength="20" required>
-      </label>
-
-      <label class="field">
-        <span>السن</span>
-        <select id="childAge">
-          <option value="3">٣ سنين</option>
-          <option value="4">٤ سنين</option>
-          <option value="5">٥ سنين</option>
-          <option value="6" selected>٦ سنين</option>
-          <option value="7">٧ سنين</option>
-          <option value="8">٨ سنين</option>
-          <option value="9">٩ سنين</option>
-          <option value="10">١٠ سنين</option>
-        </select>
-      </label>
-
-      <div class="field">
-        <span>موضوع القصة أو العبرة</span>
-        <div class="chips" id="chips">
-          <button type="button" class="chip" data-topic="الصدق">الصدق</button>
-          <button type="button" class="chip" data-topic="الشجاعة">الشجاعة</button>
-          <button type="button" class="chip" data-topic="النظافة">النظافة</button>
-          <button type="button" class="chip" data-topic="المشاركة">المشاركة</button>
-          <button type="button" class="chip" data-topic="الأمانة">الأمانة</button>
-          <button type="button" class="chip" data-topic="النظام">النظام</button>
-          <button type="button" class="chip" data-topic="بر الوالدين">بر الوالدين</button>
-          <button type="button" class="chip" data-topic="الثقة بالنفس">الثقة بالنفس</button>
-        </div>
-        <input id="topic" type="text" placeholder="أو اكتب أي موضوع… مثلًا: الخوف من الظلمة" autocomplete="off" maxlength="80">
-      </div>
-
-      <button type="submit" class="primary" id="btnGenerate">✨ احكيلي قصة</button>
-      <p class="hint" id="keyHint">محتاج مفتاح Google AI Studio المجاني من الإعدادات ⚙️</p>
-    </form>
-  </section>
-
-  <!-- LOADING -->
-  <section id="view-loading" class="view">
-    <div class="card center">
-      <div class="spinner" aria-hidden="true"></div>
-      <h2 id="loadTitle">بنكتب القصة…</h2>
-      <p id="loadSub" class="muted">ثواني وهتبقى جاهزة</p>
-      <div class="bar"><i id="loadBar"></i></div>
-      <button id="btnCancel" class="ghost small">إلغاء</button>
-    </div>
+  <!-- SAHABA (الرئيسية) -->
+  <section id="view-sahaba" class="view active">
+    <div class="hero"><h1>قصص الصحابة</h1><p>حكايات حقيقية، كل واحدة بمصدرها. مفيش تفاصيل من عندنا.</p></div>
+    <div id="sahabaList" class="library"></div>
   </section>
 
   <!-- STORY -->
   <section id="view-story" class="view">
     <div class="card">
+      <button id="btnStoryBack" class="ghost small">⬅️ كل القصص</button>
       <h2 id="storyTitle" class="story-title">…</h2>
       <p id="storyMeta" class="muted small"></p>
       <div id="storyText" class="story-text"></div>
@@ -134,28 +81,6 @@
           <pre id="pkgText" class="pkg-text"></pre>
         </details>
       </div>
-
-      <div class="row">
-        <button id="btnNew" class="ghost">✍️ قصة جديدة</button>
-        <button id="btnDelete" class="ghost danger">🗑 امسح</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- SAHABA -->
-  <section id="view-sahaba" class="view">
-    <div class="hero"><h1>قصص الصحابة</h1><p>حكايات حقيقية، كل واحدة بمصدرها. مفيش تفاصيل من عندنا.</p></div>
-    <div id="sahabaList" class="library"></div>
-    <button id="btnSahabaBack" class="ghost">⬅️ رجوع</button>
-  </section>
-
-  <!-- LIBRARY -->
-  <section id="view-library" class="view">
-    <div class="card">
-      <h2>قصصي</h2>
-      <p class="muted small">محفوظة على جهازك، وتشتغل من غير نت.</p>
-      <div id="libraryList" class="library"></div>
-      <button id="btnBackHome" class="ghost">⬅️ رجوع</button>
     </div>
   </section>
 </main>
@@ -180,19 +105,6 @@
       </select>
     </label>
 
-    <label class="field">
-      <span>موديل الكتابة</span>
-      <select id="model">
-        <option value="gemini-3.5-flash-lite">سريع (الافتراضي)</option>
-        <option value="gemini-3.6-flash">أحسن جودة — أبطأ شوية</option>
-      </select>
-    </label>
-
-    <label class="field inline">
-      <input id="autoAudio" type="checkbox" checked>
-      <span>جهّز الصوت تلقائيًا بعد القصة</span>
-    </label>
-
     <p id="voiceSupport" class="hint"></p>
     <button id="btnSaveSettings" class="primary">حفظ</button>
     <button id="btnCloseSheet" class="ghost">إغلاق</button>
@@ -212,6 +124,6 @@
 <script src="thumb.js?v=3"></script>
 <script src="uploader.js?v=2"></script>
 <script src="sahaba.js?v=4"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

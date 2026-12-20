@@ -8,7 +8,7 @@
   const TTS_MODEL = 'gemini-2.5-flash-preview-tts';
 
   /* ---------------- settings ---------------- */
-  const DEFAULTS = { key: '', voice: 'Leda', model: 'gemini-3.5-flash-lite', autoAudio: true };
+  const DEFAULTS = { key: '', voice: 'Leda' };
   const loadSettings = () => {
     try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('hekaya.settings') || '{}')); }
     catch { return { ...DEFAULTS }; }
@@ -78,163 +78,6 @@
   function show(id) {
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + id));
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  /* ---------------- prompt ---------------- */
-  function buildPrompt(name, age, topic) {
-    return `انت كاتب قصص أطفال مصري شاطر، بتكتب للأمهات اللي بيحكوا لولادهم قبل النوم.
-
-اكتب قصة نوم لطفل اسمه «${name}» عنده ${age} سنين، والعبرة منها: ${topic}.
-
-التزم بالقواعد دي حرفيًا:
-1. اللغة: عامية مصرية طبيعية زي كلام الأم مع ابنها. ممنوع الفصحى، وممنوع خلط الفصحى بالعامية، وممنوع كلمات صعبة أو غريبة أو مالهاش معنى في العامية.
-2. الطول: من ٣٦٠ لـ ٤٠٠ كلمة بالعد. القصة القصيرة مرفوضة. لو كتبت أقل من ٣٦٠ كلمة القصة غلط. الطول ده مهم عشان الصوت يطلع حوالي ٣ دقايق، فطوّل في الوصف والحوار مش في الحشو.
-3. «${name}» هو بطل القصة، واسمه يتكرر ٤ مرات على الأقل بشكل طبيعي.
-4. مناسب لسنه: جمل قصيرة، حوار بين ${name} ومامته أو حد بيحبه، تفاصيل من البيت المصري (أوضة، سجادة، شباك، مطبخ).
-5. في نص القصة مشكلة صغيرة، و${name} هو اللي يحلها بنفسه أو يعترف بالحق.
-6. النهاية هادية وبطيئة ومريحة تساعد على النوم. العبرة توصل من غير وعظ مباشر ومن غير كلمة «العبرة».
-7. ممنوع خوف أو عنف أو موت أو وحوش. ممنوع إيموجي جوه النص. ممنوع أي إشارة إن القصة دي من ذكاء اصطناعي.
-8. العنوان قصير وحلو (من ٤ لـ ٦ كلمات).
-9. قسّم القصة لـ ٧ مشاهد بالترتيب (٦ لو القصة قصيرة)، كل مشهد جملة أو جملتين من نص القصة نفسه.
-10. لكل مشهد اختار من القوايم دي بالظبط:
-   kind: bedroom أو kitchen أو street أو garden أو school أو park
-   night: true أو false
-   people: من شخص لاتنين، كل واحد {role, expr, pose}
-      role: child أو mother أو father أو grandma أو friend أو teacher
-      expr: happy أو sad أو scared أو surprised أو calm أو proud أو sleep
-      pose: stand أو sit أو walk أو sleep
-   props: من غير تكرار، من: car, vase, book, ball, door, moon
-   «${name}» لازم يكون role=child في كل مشهد تقريبًا.
-11. ورشّح باكدج يوتيوب: عنوان فيديو جذاب من غير كذب ولا مبالغة (أقل من ٧٠ حرف)، ووصف من ٣ لـ٤ سطور فيه ملخص القصة والعبرة + هاشتاجات، و٥ لـ٨ وسوم قصيرة، ونص غلاف من ٣ لـ٥ كلمات يشد النظر.
-
-رجّع JSON بس، من غير أي كلام قبله أو بعده.`;
-  }
-
-  const SCHEMA = {
-    type: 'object',
-    properties: {
-      title: { type: 'string' },
-      story: { type: 'string' },
-      moral_line: { type: 'string' },
-      yt: {
-        type: 'object',
-        properties: {
-          title: { type: 'string' },
-          description: { type: 'string' },
-          tags: { type: 'array', items: { type: 'string' } },
-          thumbnail_text: { type: 'string' }
-        },
-        required: ['title', 'description', 'tags', 'thumbnail_text']
-      },
-      scenes: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            text: { type: 'string' },
-            kind: { type: 'string', enum: ['bedroom', 'kitchen', 'street', 'garden', 'school', 'park'] },
-            night: { type: 'boolean' },
-            people: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  role: { type: 'string', enum: ['child', 'mother', 'father', 'grandma', 'friend', 'teacher'] },
-                  expr: { type: 'string', enum: ['happy', 'sad', 'scared', 'surprised', 'calm', 'proud', 'sleep'] },
-                  pose: { type: 'string', enum: ['stand', 'sit', 'walk', 'sleep'] }
-                },
-                required: ['role', 'expr', 'pose']
-              }
-            },
-            props: { type: 'array', items: { type: 'string' } }
-          },
-          required: ['text', 'kind', 'night', 'people', 'props']
-        }
-      }
-    },
-    required: ['title', 'story', 'moral_line', 'yt', 'scenes'],
-    propertyOrdering: ['title', 'story', 'moral_line', 'yt', 'scenes']
-  };
-
-  /* ---------------- gemini text ---------------- */
-  async function generateStory(name, age, topic, signal) {
-    const models = [...new Set([S.model, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])];
-    let lastErr;
-    for (const m of models) {
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try { return await callModel(m, name, age, topic, signal); }
-        catch (e) {
-          lastErr = e;
-          if (signal && signal.aborted) throw e;
-          if (/مفتاح|الحد المجاني|مش مسموح/.test(e.message)) throw e;
-          if (attempt < 3) await new Promise((r) => setTimeout(r, 1200 * attempt));
-        }
-      }
-    }
-    throw lastErr;
-  }
-
-  async function callModel(model, name, age, topic, signal) {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 95000);
-    if (signal) signal.addEventListener('abort', () => ctl.abort());
-    const body = {
-      contents: [{ role: 'user', parts: [{ text: buildPrompt(name, age, topic) }] }],
-      generationConfig: {
-        temperature: 1.0,
-        responseMimeType: 'application/json',
-        responseSchema: SCHEMA,
-        maxOutputTokens: 4096
-      }
-    };
-    let r;
-    try {
-      r = await fetch(`${API}/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
-        body: JSON.stringify(body),
-        signal: ctl.signal
-      });
-    } catch (e) {
-      if (e.name === 'AbortError') throw new Error('الموديل اتأخر أوي. جرب تاني، أو اختار الموديل السريع من الإعدادات.');
-      throw new Error('مش قادر أوصل لجوجل. اتأكد من النت وجرب تاني.');
-    } finally { clearTimeout(timer); }
-    if (!r.ok) throw new Error(await apiError(r));
-    const d = await r.json();
-    const txt = d?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
-    if (!txt.trim()) throw new Error('مفيش قصة رجعت من الموديل. جرب تاني.');
-    let out;
-    try { out = JSON.parse(txt); }
-    catch { out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); }
-    out.story = (out.story || '').trim();
-    if (!out.story) throw new Error('القصة رجعت فاضية. جرب تاني.');
-    return out;
-  }
-
-  async function extendStory(out, name, signal, attempt = 1) {
-    const words = out.story.split(/\s+/).filter(Boolean).length;
-    if (words >= 330) return out;
-    try {
-      const body = {
-        contents: [{ role: 'user', parts: [{ text: `القصة دي لطفل اسمه «${name}»:
-
-${out.story}
-
-طوّلها لـ ٣٧٠–٤٠٠ كلمة بالظبط، بنفس العامية المصرية ونفس الأحداث، وزوّد تفاصيل وحوار من غير أي حشو ومن غير تغيير النهاية الهادية. ممنوع فصحى. رجّع JSON فيه story بس.` }] }],
-        generationConfig: { temperature: 0.9, responseMimeType: 'application/json', responseSchema: { type: 'object', properties: { story: { type: 'string' } }, required: ['story'] }, maxOutputTokens: 4096 }
-      };
-      const r = await fetch(`${API}/gemini-3.5-flash-lite:generateContent`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
-        body: JSON.stringify(body), signal
-      });
-      if (!r.ok) { if (r.status >= 500 && attempt < 3) { await new Promise((x) => setTimeout(x, 1500)); return extendStory(out, name, signal, attempt + 1); } return out; }
-      const d = await r.json();
-      const txt = d?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
-      const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
-      const longer = (j.story || '').trim();
-      if (longer.split(/\s+/).filter(Boolean).length > words) out.story = longer;
-    } catch (e) { /* نسيب القصة الأصلية زي ما هي */ }
-    return out;
   }
 
   async function apiError(r) {
@@ -401,7 +244,6 @@ ${out.story}
         sb.hidden = false;
       } else { sb.hidden = true; }
     }
-    const del = $('#btnDelete'); if (del) del.hidden = !!rec.curated;
     $('#audioState').textContent = audioBlob ? 'الصوت جاهز ومحفوظ على جهازك.' : '';
     renderScenes(rec.scenes || []);
     renderPackage(rec);
@@ -534,97 +376,10 @@ ${out.story}
     renderStory(rec, a ? a.blob : null);
   }
 
-  async function renderLibrary() {
-    const list = (await idbAll('stories')).sort((a, b) => b.createdAt - a.createdAt);
-    const box = $('#libraryList');
-    box.innerHTML = '';
-    if (!list.length) {
-      box.innerHTML = '<p class="empty">لسه مفيش قصص محفوظة. اعمل أول حكاية 🌙</p>';
-      return;
-    }
-    for (const s of list) {
-      const el = document.createElement('div');
-      el.className = 'lib-item';
-      const d = new Date(s.createdAt);
-      el.innerHTML = `<span class="emoji">${s.hasAudio ? '🔊' : '📖'}</span>
-        <span class="info"><span class="t"></span><span class="d"></span></span>
-        <span class="emoji">›</span>`;
-      el.querySelector('.t').textContent = s.title;
-      el.querySelector('.d').textContent = `${s.child} · ${d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })}`;
-      el.onclick = async () => {
-        const a = await idbGet('audio', s.id);
-        renderStory(s, a ? a.blob : null);
-      };
-      box.appendChild(el);
-    }
-  }
-
-  /* ---------------- flow ---------------- */
-  async function onGenerate(e) {
-    e.preventDefault();
-    if (!S.key) { openSheet(); toast('حط مفتاح Google AI Studio الأول'); return; }
-    const name = $('#childName').value.trim();
-    if (!name) { $('#childName').focus(); return; }
-    const age = $('#childAge').value;
-    const topic = ($('#topic').value.trim()) || (document.querySelector('.chip.on')?.dataset.topic) || 'الصدق';
-
-    show('loading');
-    $('#loadTitle').textContent = 'بنكتب القصة…';
-    $('#loadSub').textContent = 'ثواني وهتبقى جاهزة';
-    $('#loadBar').style.width = '12%';
-    abortCtl = new AbortController();
-
-    try {
-      let out = await generateStory(name, age, topic, abortCtl.signal);
-      $('#loadBar').style.width = '45%';
-      $('#loadSub').textContent = 'بنكمّل القصة لـ ٣ دقايق…';
-      out = await extendStory(out, name, abortCtl.signal);
-      $('#loadBar').style.width = '55%';
-      const rec = {
-        id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-        title: out.title || 'حكاية ' + name,
-        story: out.story,
-        moral: out.moral_line || '',
-        yt: out.yt || null,
-        scenes: out.scenes || [],
-        child: name, age, topic,
-        createdAt: Date.now(),
-        model: S.model, voice: S.voice,
-        hasAudio: false
-      };
-      await idbPut('stories', rec);
-      renderStory(rec, null);
-
-      if (S.autoAudio) {
-        $('#loadBar').style.width = '80%';
-        show('loading');
-        $('#loadTitle').textContent = 'بنجهّز الصوت…';
-        $('#loadSub').textContent = 'الصوت بياخد حوالي دقيقة';
-        try {
-          await ensureAudio();
-          show('story');
-          $('#loadBar').style.width = '100%';
-          toast('القصة جاهزة — اضغط «اسمع القصة» عشان تسمعها', 5000);
-        } catch (err) {
-          show('story');
-          $('#audioState').textContent = 'الصوت مالوش مزاج دلوقتي: ' + err.message + ' — تقدر تسمع بصوت المتصفح.';
-        }
-      }
-    } catch (err) {
-      if (err.name === 'AbortError') { show('home'); return; }
-      show('home');
-      toast(err.message || 'حصلت مشكلة. جرب تاني.', 5200);
-    } finally {
-      abortCtl = null;
-    }
-  }
-
   /* ---------------- settings sheet ---------------- */
   function openSheet() {
     $('#apiKey').value = S.key;
     $('#voice').value = S.voice;
-    $('#model').value = S.model;
-    $('#autoAudio').checked = !!S.autoAudio;
     $('#sheet').hidden = false;
     showDiag();
     const vs = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
@@ -681,42 +436,17 @@ ${out.story}
 
   /* ---------------- wiring ---------------- */
   document.addEventListener('DOMContentLoaded', () => {
-    $('#form').addEventListener('submit', onGenerate);
-    $$('.chip').forEach((c) => c.onclick = () => {
-      $$('.chip').forEach((x) => x.classList.remove('on'));
-      c.classList.add('on');
-      $('#topic').value = '';
-    });
-    $('#topic').addEventListener('input', () => {
-      if ($('#topic').value.trim()) $$('.chip').forEach((x) => x.classList.remove('on'));
-    });
     $('#btnSettings').onclick = openSheet;
     $('#btnCloseSheet').onclick = closeSheet;
     $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
     $('#btnSaveSettings').onclick = () => {
       S.key = $('#apiKey').value.trim();
       S.voice = $('#voice').value;
-      S.model = $('#model').value;
-      S.autoAudio = $('#autoAudio').checked;
       saveSettings();
-      updateKeyHint();
       closeSheet();
       toast('اتحفظ ✅');
     };
-    $('#btnSahaba').onclick = () => { renderSahaba(); show('sahaba'); };
-    $('#btnSahabaBack').onclick = () => show('home');
-    $('#btnLibrary').onclick = async () => { await renderLibrary(); show('library'); };
-    $('#btnBackHome').onclick = () => show('home');
-    $('#btnNew').onclick = () => { stopAudio(); show('home'); };
-    $('#btnDelete').onclick = async () => {
-      if (!current) return;
-      if (!confirm('تمسح القصة دي من جهازك؟')) return;
-      stopAudio();
-      await idbDel('stories', current.id);
-      await idbDel('audio', current.id);
-      current = null; currentAudio = null;
-      await renderLibrary(); show('library');
-    };
+    $('#btnStoryBack').onclick = () => { stopAudio(); renderSahaba(); show('sahaba'); };
     $('#btnPlay').onclick = async () => {
       try {
         if (currentAudio) { await playBlob(currentAudio); return; }
@@ -745,8 +475,9 @@ ${out.story}
     };
     $('#btnVideo').onclick = () => makeVideo(false);
     $('#btnVideoShort').onclick = () => makeVideo(true);
-    $('#btnCancel').onclick = () => { abortCtl && abortCtl.abort(); stopAudio(); show('home'); };
-    updateKeyHint();
+
+    renderSahaba();
+    show('sahaba');
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -754,7 +485,4 @@ ${out.story}
     if (speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = () => {};
   });
 
-  function updateKeyHint() {
-    $('#keyHint').hidden = !!S.key;
-  }
 })();

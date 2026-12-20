@@ -1,7 +1,7 @@
 {
-  "name": "حكاية — قصص قبل النوم",
+  "name": "حكاية — قصص الصحابة",
   "short_name": "حكاية",
-  "description": "قصص أطفال بالعامية المصرية باسم طفلك، تتقرا بصوت دافئ قبل النوم.",
+  "description": "قصص الصحابة بالعامية المصرية، بصوت، وكل قصة بمصادرها.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
@@ -11,8 +11,23 @@
   "background_color": "#0d0f26",
   "theme_color": "#12132b",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
