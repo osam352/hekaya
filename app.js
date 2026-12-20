@@ -329,6 +329,7 @@
       dl.download = ('hekaya-' + (current.title || 'story')).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) + '.' + ext;
       dl.textContent = '⬇️ نزّل الفيديو (' + ext.toUpperCase() + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' ميجا)';
       if (!res.blob.size) throw new Error('الملف طلع فاضي. المتصفح ده مش قادر يسجل فيديو — جرب من تليفون تاني.');
+      if (res.measured && res.measured < res.seconds * 0.5) throw new Error('الفيديو طلع ناقص (المدة ' + res.measured.toFixed(1) + ' ثانية من ' + Math.round(res.seconds) + '). المتصفح ده مش بيسجل فيديو صح — جرّب من تليفونك.');
       $('#videoBox').hidden = false;
       $('#videoState').textContent = 'الفيديو جاهز.';
       const durOff = res.measured && res.measured < res.seconds * 0.8;
@@ -492,6 +493,7 @@
       dl.download = ('hekaya-' + entryCur.name).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) + '.' + ext;
       dl.textContent = '⬇️ نزّل الفيديو (' + ext.toUpperCase() + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' ميجا)';
       if (!res.blob.size) throw new Error('الملف طلع فاضي. المتصفح ده مش قادر يسجل فيديو.');
+      if (res.measured && res.measured < res.seconds * 0.5) throw new Error('الفيديو طلع ناقص (المدة ' + res.measured.toFixed(1) + ' ثانية من ' + Math.round(res.seconds) + '). المتصفح ده مش بيسجل فيديو صح — جرّب من تليفونك.');
       $('#entryVideoBox').hidden = false;
       $('#entryVideoState').textContent = 'الفيديو جاهز.';
       $('#entryVideoMeta').textContent = 'المدة ' + Math.round(res.seconds) + ' ثانية · النوع ' + res.mime;
