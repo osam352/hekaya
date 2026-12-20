@@ -385,7 +385,9 @@ ${out.story}
   function renderStory(rec, audioBlob) {
     current = rec; currentAudio = audioBlob || null;
     $('#storyTitle').textContent = rec.title;
-    $('#storyMeta').textContent = `${rec.child} · ${rec.age} سنين · ${rec.topic}`;
+    $('#storyMeta').textContent = rec.curated
+      ? `${rec.child} · ${rec.topic}${rec.minutes ? ' · ' + rec.minutes + ' دقايق' : ''}`
+      : `${rec.child} · ${rec.age} سنين · ${rec.topic}`;
     $('#storyText').textContent = rec.story;
     $('#moralLine').textContent = rec.moral ? '🌟 ' + rec.moral : '';
     $('#moralLine').hidden = !rec.moral;
@@ -524,7 +526,7 @@ ${out.story}
   async function openSahaba(s) {
     const rec = {
       id: 'sa-' + s.id, title: s.title, story: s.story, moral: '',
-      child: s.person, topic: s.tag, age: 'للكبار',
+      child: s.person, topic: s.tag, age: 'للكبار', minutes: s.minutes,
       scenes: s.scenes || [], sources: s.sources || [], notes: s.notes || [],
       curated: true, createdAt: Date.now(), hasAudio: false
     };
