@@ -47,6 +47,8 @@
   }
 
   function person(ctx, x, groundY, s, o) {
+    if (o.back) { return personBack(ctx, x, groundY, s, o); }
+
     const role = o.role || 'child', expr = o.expr || 'happy', pose = o.pose || 'stand';
     const shirt = SHIRT[role] || SHIRT.child;
     const bodyW = 74 * s, bodyH = 92 * s, headR = 34 * s;
@@ -84,6 +86,34 @@
     face(ctx, x, bodyTop + headR * 0.55, s, expr, role);
   }
 
+  function personBack(ctx, x, groundY, s, o) {
+    const role = o.role || 'child';
+    const shirt = SHIRT[role] || SHIRT.child, hair = HAIR[role] || HAIR.child;
+    const bodyW = 74 * s, bodyH = 92 * s, headR = 34 * s;
+    const bodyTop = groundY - bodyH - headR * 1.55;
+    const pose = o.pose || 'stand';
+    ctx.fillStyle = '#3f4a6b';
+    if (pose === 'sit') {
+      P(ctx, x - bodyW * 0.46, groundY - bodyH * 0.30, bodyW * 0.40, bodyH * 0.30, 12 * s); ctx.fill();
+      P(ctx, x + bodyW * 0.06, groundY - bodyH * 0.30, bodyW * 0.40, bodyH * 0.30, 12 * s); ctx.fill();
+    } else {
+      P(ctx, x - bodyW * 0.30, groundY - bodyH * 0.54, bodyW * 0.24, bodyH * 0.55, 10 * s); ctx.fill();
+      P(ctx, x + bodyW * 0.06, groundY - bodyH * 0.54, bodyW * 0.24, bodyH * 0.55, 10 * s); ctx.fill();
+    }
+    ctx.fillStyle = shirt;
+    const bh = pose === 'sit' ? bodyH * 0.90 : bodyH;
+    P(ctx, x - bodyW / 2, bodyTop + headR * 1.45, bodyW, bh, 24 * s); ctx.fill();
+    ctx.strokeStyle = shirt; ctx.lineWidth = 15 * s; ctx.lineCap = 'round';
+    const sy = bodyTop + headR * 1.75;
+    ctx.beginPath(); ctx.moveTo(x - bodyW * 0.44, sy); ctx.lineTo(x - bodyW * 0.50, sy + 52 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + bodyW * 0.44, sy); ctx.lineTo(x + bodyW * 0.50, sy + 52 * s); ctx.stroke();
+    // رأس من ورا: شعر بس، من غير وش
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(x, bodyTop + headR * 0.55, headR, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.12)';
+    ctx.beginPath(); ctx.arc(x + headR * 0.35, bodyTop + headR * 0.6, headR * 0.55, 0, 7); ctx.fill();
+  }
+
   const props = {
     car(ctx, x, y, s) {
       ctx.fillStyle = '#d94b3f'; P(ctx, x - 62 * s, y - 30 * s, 124 * s, 40 * s, 12 * s); ctx.fill();
@@ -111,6 +141,36 @@
       ctx.fillStyle = '#6b4436'; P(ctx, x - 60 * s, y - 200 * s, 120 * s, 200 * s, 6 * s); ctx.fill();
       ctx.fillStyle = '#8a6a4a'; P(ctx, x - 48 * s, y - 186 * s, 96 * s, 172 * s, 4 * s); ctx.fill();
       ctx.fillStyle = '#ffd88a'; ctx.beginPath(); ctx.arc(x + 32 * s, y - 96 * s, 7 * s, 0, 7); ctx.fill();
+    },
+    rock(ctx, x, y, s) {
+      ctx.fillStyle = '#7d7568';
+      ctx.beginPath();
+      ctx.moveTo(x - 70 * s, y);
+      ctx.lineTo(x - 52 * s, y - 54 * s);
+      ctx.lineTo(x - 8 * s, y - 76 * s);
+      ctx.lineTo(x + 44 * s, y - 60 * s);
+      ctx.lineTo(x + 66 * s, y);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.16)';
+      ctx.beginPath(); ctx.moveTo(x - 8 * s, y - 76 * s); ctx.lineTo(x + 44 * s, y - 60 * s); ctx.lineTo(x + 10 * s, y - 40 * s); ctx.closePath(); ctx.fill();
+    },
+    palm(ctx, x, y, s) {
+      ctx.fillStyle = '#6b4436'; ctx.fillRect(x - 7 * s, y - 150 * s, 14 * s, 150 * s);
+      ctx.fillStyle = '#4f9a63';
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(x + i * 26 * s, y - 156 * s + Math.abs(i) * 8 * s, 34 * s, 11 * s, i * 0.28, 0, 7);
+        ctx.fill();
+      }
+    },
+    banner(ctx, x, y, s) {
+      ctx.fillStyle = '#6b4436'; ctx.fillRect(x - 4 * s, y - 210 * s, 8 * s, 210 * s);
+      ctx.fillStyle = '#2f6f4f';
+      ctx.beginPath();
+      ctx.moveTo(x + 4 * s, y - 205 * s);
+      ctx.lineTo(x + 92 * s, y - 182 * s);
+      ctx.lineTo(x + 4 * s, y - 150 * s);
+      ctx.closePath(); ctx.fill();
     },
     moon(ctx, x, y, s) {
       ctx.fillStyle = '#ffe6a6'; ctx.beginPath(); ctx.arc(x, y, 40 * s, 0, 7); ctx.fill();
@@ -160,6 +220,35 @@
       else { ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(W * 0.86, H * 0.16, H * 0.06, 0, 7); ctx.fill(); }
       const fl = ['#e35d6a', '#f2b134', '#c86dd7', '#ff8fa3'];
       for (let i = 0; i < 9; i++) { ctx.fillStyle = fl[i % 4]; ctx.beginPath(); ctx.arc(W * (0.36 + i * 0.065), H * (0.86 + (i % 3) * 0.03), 7, 0, 7); ctx.fill(); }
+    } else if (kind === 'desert') {
+      const sky = night ? '#1b2450' : '#cfe4f4';
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.70);
+      ctx.fillStyle = night ? '#c9a86a' : '#e8c98f';
+      ctx.beginPath(); ctx.moveTo(0, H * 0.70);
+      ctx.quadraticCurveTo(W * 0.25, H * 0.58, W * 0.55, H * 0.70);
+      ctx.quadraticCurveTo(W * 0.8, H * 0.80, W, H * 0.68);
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = night ? '#b8975c' : '#d9b878';
+      ctx.beginPath(); ctx.moveTo(0, H * 0.82);
+      ctx.quadraticCurveTo(W * 0.4, H * 0.74, W, H * 0.86);
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+      if (night) { ctx.fillStyle = pal.warm; ctx.beginPath(); ctx.arc(W * 0.84, H * 0.18, H * 0.05, 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(W * 0.84, H * 0.18, H * 0.06, 0, 7); ctx.fill(); }
+    } else if (kind === 'mosque') {
+      ctx.fillStyle = night ? '#1e2a4f' : '#dfeaf3'; ctx.fillRect(0, 0, W, H * 0.70);
+      ctx.fillStyle = night ? '#2b3a63' : '#c9d8e6';
+      for (let i = 0; i < 4; i++) {
+        const x = W * (0.06 + i * 0.24), w = W * 0.18, h = H * 0.30;
+        ctx.beginPath();
+        ctx.moveTo(x, H * 0.70); ctx.lineTo(x, H * 0.70 - h);
+        ctx.quadraticCurveTo(x + w / 2, H * 0.70 - h - w * 0.55, x + w, H * 0.70 - h);
+        ctx.lineTo(x + w, H * 0.70); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = night ? '#f6e6b8' : '#fff6e0';
+        ctx.beginPath(); ctx.arc(x + w / 2, H * 0.70 - h * 0.42, w * 0.12, 0, 7); ctx.fill();
+        ctx.fillStyle = night ? '#2b3a63' : '#c9d8e6';
+      }
+      ctx.fillStyle = '#6b4436'; ctx.fillRect(0, H * 0.70, W, H * 0.30);
+      if (night) { ctx.fillStyle = pal.warm; ctx.beginPath(); ctx.arc(W * 0.86, H * 0.14, H * 0.045, 0, 7); ctx.fill(); }
     } else if (kind === 'school') {
       ctx.fillStyle = '#3f5a4a'; P(ctx, W * 0.05, H * 0.10, W * 0.50, H * 0.32, 8); ctx.fill();
       ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = 8; ctx.strokeRect(W * 0.05, H * 0.10, W * 0.50, H * 0.32);

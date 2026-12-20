@@ -23,6 +23,7 @@
 <header class="topbar">
   <div class="brand"><span class="logo">🌙</span><span>حكاية</span></div>
   <div class="top-actions">
+    <button id="btnSahaba" class="ghost" aria-label="الصحابة">🕌 الصحابة</button>
     <button id="btnLibrary" class="ghost" aria-label="قصصي">📚 قصصي</button>
     <button id="btnSettings" class="ghost" aria-label="الإعدادات">⚙️</button>
   </div>
@@ -94,6 +95,12 @@
       <p id="storyMeta" class="muted small"></p>
       <div id="storyText" class="story-text"></div>
       <p id="moralLine" class="moral"></p>
+      <div id="srcBox" class="src-box" hidden>
+        <h3>المصادر</h3>
+        <ul id="srcList"></ul>
+        <h3>ملاحظات علمية</h3>
+        <ul id="noteList"></ul>
+      </div>
       <div id="sceneStrip" class="scene-strip"></div>
 
       <div class="player">
@@ -133,6 +140,13 @@
         <button id="btnDelete" class="ghost danger">🗑 امسح</button>
       </div>
     </div>
+  </section>
+
+  <!-- SAHABA -->
+  <section id="view-sahaba" class="view">
+    <div class="hero"><h1>قصص الصحابة</h1><p>حكايات حقيقية، كل واحدة بمصدرها. مفيش تفاصيل من عندنا.</p></div>
+    <div id="sahabaList" class="library"></div>
+    <button id="btnSahabaBack" class="ghost">⬅️ رجوع</button>
   </section>
 
   <!-- LIBRARY -->
@@ -197,6 +211,7 @@
 <script src="video.js?v=10"></script>
 <script src="thumb.js?v=2"></script>
 <script src="uploader.js"></script>
-<script src="app.js?v=20"></script>
+<script src="sahaba.js"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

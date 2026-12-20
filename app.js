@@ -389,6 +389,17 @@ ${out.story}
     $('#storyText').textContent = rec.story;
     $('#moralLine').textContent = rec.moral ? '🌟 ' + rec.moral : '';
     $('#moralLine').hidden = !rec.moral;
+    const sb = $('#srcBox');
+    if (sb) {
+      if (rec.sources && rec.sources.length) {
+        $('#srcList').innerHTML = '';
+        rec.sources.forEach((s) => { const li = document.createElement('li'); li.textContent = s; $('#srcList').appendChild(li); });
+        $('#noteList').innerHTML = '';
+        (rec.notes || []).forEach((s) => { const li = document.createElement('li'); li.textContent = s; $('#noteList').appendChild(li); });
+        sb.hidden = false;
+      } else { sb.hidden = true; }
+    }
+    const del = $('#btnDelete'); if (del) del.hidden = !!rec.curated;
     $('#audioState').textContent = audioBlob ? 'الصوت جاهز ومحفوظ على جهازك.' : '';
     renderScenes(rec.scenes || []);
     renderPackage(rec);
@@ -494,6 +505,33 @@ ${out.story}
   }
 
   /* ---------------- library ---------------- */
+  function renderSahaba() {
+    const box = $('#sahabaList');
+    if (!box || !window.HEKAYA_SAHABA) return;
+    box.innerHTML = '';
+    window.HEKAYA_SAHABA.filter((s) => !s.draft).forEach((s) => {
+      const el = document.createElement('div');
+      el.className = 'sa-item';
+      el.innerHTML = '<span class="ic">🕌</span><span class="info"><span class="t"></span><span class="d"></span></span><span class="ic">›</span>';
+      el.querySelector('.t').textContent = s.title;
+      el.querySelector('.d').textContent = s.person + ' · ' + s.tag + ' · ' + s.minutes + ' دقايق';
+      el.onclick = () => openSahaba(s);
+      box.appendChild(el);
+    });
+    if (!box.children.length) box.innerHTML = '<p class="empty">مفيش قصص متاحة دلوقتي.</p>';
+  }
+
+  async function openSahaba(s) {
+    const rec = {
+      id: 'sa-' + s.id, title: s.title, story: s.story, moral: '',
+      child: s.person, topic: s.tag, age: 'للكبار',
+      scenes: s.scenes || [], sources: s.sources || [], notes: s.notes || [],
+      curated: true, createdAt: Date.now(), hasAudio: false
+    };
+    const a = await idbGet('audio', rec.id);
+    renderStory(rec, a ? a.blob : null);
+  }
+
   async function renderLibrary() {
     const list = (await idbAll('stories')).sort((a, b) => b.createdAt - a.createdAt);
     const box = $('#libraryList');
@@ -663,6 +701,8 @@ ${out.story}
       closeSheet();
       toast('اتحفظ ✅');
     };
+    $('#btnSahaba').onclick = () => { renderSahaba(); show('sahaba'); };
+    $('#btnSahabaBack').onclick = () => show('home');
     $('#btnLibrary').onclick = async () => { await renderLibrary(); show('library'); };
     $('#btnBackHome').onclick = () => show('home');
     $('#btnNew').onclick = () => { stopAudio(); show('home'); };
