@@ -316,6 +316,7 @@
         title: current.title, child: current.child, moral: current.moral,
         scenes: current.scenes || [], audioBlob: blobAudio,
         maxSeconds: short ? 30 : 0,
+        ratio: ($('#videoRatio') && $('#videoRatio').value) || '16:9',
         onProgress: (p) => { $('#videoState').textContent = 'بنصوّر الفيديو… ' + Math.round(p * 100) + '%'; }
       });
       lastVideo = res;
@@ -364,6 +365,7 @@
   let refCat = 'all';
   let refQuery = '';
   let entryRec = null;
+  let entryCur = null;
   let entryAudio = null;
 
   function normAr(x) {
@@ -426,6 +428,7 @@
     const sb = $('#btnEntryStory');
     sb.hidden = !st;
     sb.onclick = () => { if (st) openSahaba(st); };
+    entryCur = e;
     entryRec = { id: 'ref-' + e.id, title: e.name, story: e.name + '. ' + (e.bio || []).join(' ') };
     entryAudio = null;
     $('#entryAudioState').textContent = '';
@@ -444,6 +447,59 @@
     };
     const a = await idbGet('audio', audioKey(rec.id));
     renderStory(rec, a ? a.blob : null);
+  }
+
+  function entryScenes(e) {
+    const kinds = ['oldtown', 'mosque', 'desert', 'mosque'];
+    const props = [['door', 'palm'], ['palm'], ['rock'], []];
+    const out = [{ text: e.name + ' — ' + (e.nasab || ''), kind: 'mosque', night: false, props: [], people: [], empty: true }];
+    (e.bio || []).slice(0, 4).forEach((t, i) => {
+      out.push({ text: t, kind: kinds[i % 4], night: i === 3, props: props[i % 4], people: [], empty: true });
+    });
+    out.push({ text: 'المصادر كاملة في مدخل «' + e.name + '» على تطبيق حكاية.', kind: 'mosque', night: true, props: [], people: [], empty: true });
+    return out;
+  }
+
+  async function makeEntryVideo() {
+    if (!entryCur || !entryRec) return;
+    if (!window.HekayaVideo) { toast('مكوّن الفيديو مش محمّل.'); return; }
+    const btn = $('#btnEntryVideo');
+    btn.disabled = true;
+    $('#entryVideoBox').hidden = true;
+    try {
+      let audio = entryAudio;
+      if (!audio && S.key) {
+        $('#entryVideoState').textContent = 'بنجهّز الصوت الأول…';
+        audio = await synthesize(entryRec.story, S.voice, (i, n) => {
+          $('#entryVideoState').textContent = 'بنجهّز الصوت… (' + i + '/' + n + ')';
+        });
+        entryAudio = audio;
+        try { await idbPut('audio', { id: audioKey(entryRec.id), blob: audio }); } catch (e) {}
+      }
+      if (!audio) { $('#entryVideoState').textContent = NO_KEY_MSG; return; }
+      $('#entryVideoState').textContent = 'بنصوّر الفيديو… سيب الشاشة مفتوحة.';
+      const res = await window.HekayaVideo.record({
+        title: entryCur.name, child: entryCur.nasab, moral: '',
+        scenes: entryScenes(entryCur), audioBlob: audio,
+        ratio: ($('#entryRatio') && $('#entryRatio').value) || '16:9',
+        onProgress: (p) => { $('#entryVideoState').textContent = 'بنصوّر الفيديو… ' + Math.round(p * 100) + '%'; }
+      });
+      const ext = res.mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+      const url = URL.createObjectURL(res.blob);
+      $('#entryVideoPreview').src = url;
+      const dl = $('#entryVideoDownload');
+      dl.href = url;
+      dl.download = ('hekaya-' + entryCur.name).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) + '.' + ext;
+      dl.textContent = '⬇️ نزّل الفيديو (' + ext.toUpperCase() + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' ميجا)';
+      if (!res.blob.size) throw new Error('الملف طلع فاضي. المتصفح ده مش قادر يسجل فيديو.');
+      $('#entryVideoBox').hidden = false;
+      $('#entryVideoState').textContent = 'الفيديو جاهز.';
+      $('#entryVideoMeta').textContent = 'المدة ' + Math.round(res.seconds) + ' ثانية · النوع ' + res.mime;
+    } catch (e) {
+      $('#entryVideoState').textContent = 'الفيديو مش اتعمل: ' + e.message;
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   /* ---------------- settings sheet ---------------- */
@@ -551,6 +607,8 @@
 
     const rs = $('#refSearch');
     if (rs) rs.oninput = (ev) => { refQuery = ev.target.value; renderSahaba(); };
+    const ev = $('#btnEntryVideo');
+    if (ev) ev.onclick = makeEntryVideo;
     const eb = $('#btnEntryBack');
     if (eb) eb.onclick = () => { stopAudio(); renderSahaba(); show('sahaba'); };
     const ep = $('#btnEntryPlay');

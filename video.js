@@ -1,7 +1,7 @@
 /* حكاية — تركيب الفيديو في المتصفح: canvas + الصوت + MediaRecorder */
 (() => {
   'use strict';
-  const W = 1280, H = 720;
+  let W = 1280, H = 720;
 
   function pickMime() {
     const cands = [
@@ -48,13 +48,14 @@
       ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.5 * Math.abs(Math.sin(i + t))) + ')';
       ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.fill();
     }
-    ctx.fillStyle = '#ffe6a6'; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.30, 52 + Math.sin(t * 1.2) * 4, 0, 7); ctx.fill();
+    const K = W / 1280;
+    ctx.fillStyle = '#ffe6a6'; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.30, (52 + Math.sin(t * 1.2) * 4) * K, 0, 7); ctx.fill();
     ctx.fillStyle = '#2b2350'; ctx.beginPath(); ctx.arc(W * 0.52, H * 0.285, 46, 0, 7); ctx.fill();
     ctx.textAlign = 'center'; ctx.direction = 'rtl';
     ctx.fillStyle = '#fff6e8';
-    ctx.font = '700 58px Tajawal, system-ui, sans-serif';
+    ctx.font = '700 ' + Math.round(58 * K) + 'px Tajawal, system-ui, sans-serif';
     ctx.fillText(title, W / 2, H * 0.56);
-    ctx.font = '500 34px Tajawal, system-ui, sans-serif';
+    ctx.font = '500 ' + Math.round(34 * K) + 'px Tajawal, system-ui, sans-serif';
     ctx.fillStyle = 'rgba(255,246,232,.75)';
     ctx.fillText('حكاية ' + (child || ''), W / 2, H * 0.66);
   }
@@ -92,13 +93,16 @@
     if (sc.text) {
       const a = Math.min(1, Math.min(tLocal, dur - tLocal) / 0.5);
       ctx.globalAlpha = Math.max(0, a);
-      const lines = wrapText(Object.assign(ctx, { font: '500 30px Tajawal, system-ui, sans-serif' }) && ctx, sc.text, W * 0.82).slice(0, 3);
-      const boxH = 34 + lines.length * 44;
+      const KS = W / 1280;
+      const fs = Math.round(30 * KS);
+      const lines = wrapText(Object.assign(ctx, { font: '500 ' + fs + 'px Tajawal, system-ui, sans-serif' }) && ctx, sc.text, W * 0.82).slice(0, 3);
+      const boxH = Math.round((34 + lines.length * 44) * (W / 1280));
       ctx.fillStyle = 'rgba(12,10,28,.55)';
       ctx.beginPath(); ctx.roundRect(W * 0.07, H - boxH - 26, W * 0.86, boxH, 18); ctx.fill();
       ctx.textAlign = 'center'; ctx.direction = 'rtl';
-      ctx.fillStyle = '#fff6e8'; ctx.font = '500 30px Tajawal, system-ui, sans-serif';
-      lines.forEach((l, i) => ctx.fillText(l, W / 2, H - boxH + 20 + i * 44));
+      ctx.fillStyle = '#fff6e8'; ctx.font = '500 ' + fs + 'px Tajawal, system-ui, sans-serif';
+      const lh = Math.round(44 * (W / 1280));
+      lines.forEach((l, i) => ctx.fillText(l, W / 2, H - boxH + Math.round(20 * (W / 1280)) + i * lh));
       ctx.globalAlpha = 1;
     }
   }
@@ -117,13 +121,14 @@
   }
 
   async function record(opts) {
+    if (opts.ratio === '9:16') { W = 720; H = 1280; } else { W = 1280; H = 720; }
     const { title, child, moral, scenes, audioBlob, onProgress, maxSeconds, canvas } = opts;
     const mime = opts.mime || pickMime();
     if (!mime) throw new Error('المتصفح ده مش بيدعم تسجيل الفيديو.');
     const cv = canvas || document.createElement('canvas');
     cv.width = W; cv.height = H;
     if (!cv.isConnected) {
-      cv.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:720px;pointer-events:none';
+      cv.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;height:' + H + 'px;pointer-events:none';
       document.body.appendChild(cv);
     }
     const ctx = cv.getContext('2d');

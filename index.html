@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="moon"></div><div class="stars"></div></div>
@@ -53,6 +53,19 @@
       </div>
       <p id="entryAudioState" class="hint"></p>
       <button id="btnEntryStory" class="primary" hidden>📖 القصة كاملة</button>
+      <div class="row">
+        <button id="btnEntryVideo" class="primary">🎬 حوّلها فيديو</button>
+        <select id="entryRatio" aria-label="مقاس الفيديو">
+          <option value="16:9">16:9</option>
+          <option value="9:16">9:16 (ريلز)</option>
+        </select>
+      </div>
+      <p id="entryVideoState" class="hint"></p>
+      <div id="entryVideoBox" class="video-box" hidden>
+        <video id="entryVideoPreview" controls playsinline></video>
+        <a id="entryVideoDownload" class="primary dl" download>⬇️ نزّل الفيديو</a>
+        <p class="hint tiny" id="entryVideoMeta"></p>
+      </div>
       <div class="src-box">
         <h3>المصادر</h3>
         <ul id="entrySrc"></ul>
@@ -87,6 +100,10 @@
       <p id="audioState" class="hint"></p>
       <div class="row">
         <button id="btnVideo" class="primary video-btn">🎬 اعمل فيديو</button>
+        <select id="videoRatio" aria-label="مقاس الفيديو">
+          <option value="16:9">16:9</option>
+          <option value="9:16">9:16 (ريلز)</option>
+        </select>
       </div>
       <p id="videoState" class="hint"></p>
       <div id="videoBox" class="video-box" hidden>
@@ -150,11 +167,11 @@
 
 <script src="scenes.js?v=2"></script>
 <script src="figures.js?v=3"></script>
-<script src="video.js?v=10"></script>
+<script src="video.js?v=11"></script>
 <script src="thumb.js?v=3"></script>
 <script src="uploader.js?v=2"></script>
 <script src="sahaba.js?v=5"></script>
 <script src="ref.js?v=6"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
