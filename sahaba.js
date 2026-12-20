@@ -9,7 +9,7 @@
     title: 'أحد… أحد',
     person: 'بلال بن رباح',
     tag: 'مكة قبل الهجرة',
-    minutes: 5,
+    minutes: 3,
     draft: false,
     story: `قبل الهجرة، مكة مكانش فيها دولة بالمعنى اللي بنعرفه. كل قبيلة ليها رجالها، والراجل اللي مالوش قبيلة يحميه مالوش ظهر. العبد والمولى والمرأة اللي مالهمش أهل — دول أول ناس دخلوا الإسلام، ودول بالظبط اللي اتعذبوا، لأن مفيش حد هيسأل عنهم.
 
@@ -39,7 +39,7 @@
     ],
     scenes: [
       { text: 'مكة قبل الهجرة: قبيلة بتحمي، ومستضعفين مالهمش ظهر.', kind: 'oldtown', night: false, props: ['door', 'palm'], people: [{ role: 'child', expr: 'calm', pose: 'walk', back: true, at: 0.3 }] },
-      { text: 'بطحاء مكة وقت الظهيرة، والشمس في نص السما.', kind: 'desert', night: false, props: ['palm'], people: [] },
+      { text: 'بطحاء مكة وقت الظهيرة، والشمس في نص السما.', kind: 'desert', night: false, props: ['palm'], people: [], empty: true },
       { text: 'الصخرة على الصدر، وكلمة واحدة تحت الشمس: أحد… أحد.', kind: 'desert', night: false, props: ['rock'], people: [{ role: 'child', expr: 'calm', pose: 'sit', back: true, at: 0.5 }] },
       { text: 'ورقة بن نوفل يمرّ ويسمع الكلمة.', kind: 'oldtown', night: false, props: ['door'], people: [{ role: 'father', expr: 'calm', pose: 'walk', back: true, at: 0.38 }] },
       { text: 'أبو بكر: عرض تجاري، وغلام بدل غلام.', kind: 'oldtown', night: false, props: ['door', 'palm'], people: [{ role: 'friend', expr: 'calm', pose: 'stand', back: true, at: 0.34 }, { role: 'child', expr: 'calm', pose: 'sit', back: true, at: 0.66 }] },
@@ -51,8 +51,8 @@
     id: 'julaybib',
     title: 'هذا منّي وأنا منه',
     person: 'جُليبيب',
-    tag: 'غزوة · المدينة',
-    minutes: 4,
+    tag: 'غزوة النبي ﷺ',
+    minutes: 2,
     draft: false,
     story: `جليبيب: اسم مش من الأسماء اللامعة. راجل عايش وسط الناس، وما حدش كان بيحسبه في القائمة.
 
@@ -78,11 +78,11 @@
       'رواية الجواز (إن النبي ﷺ زوّجه) رواية مستقلة عند أحمد والنسائي، فمش داخلة في القصة دي.'
     ],
     scenes: [
-      { text: 'النبي ﷺ في غزوة، والغنيمة بين إيديهم.', kind: 'desert', night: false, props: ['banner'], people: [{ role: 'child', expr: 'calm', pose: 'walk', back: true, at: 0.3 }] },
-      { text: '«هل تفقدون من أحد؟» — ومحدش قال جليبيب.', kind: 'desert', night: false, props: ['banner'], people: [] },
-      { text: '«لكني أفقد جليبيبًا، فاطلبوه».', kind: 'desert', night: false, props: ['banner'], people: [{ role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.55 }] },
-      { text: 'جنب سبعة، في آخر الصف.', kind: 'desert', night: true, props: ['rock'], people: [] },
-      { text: '«هذا مني وأنا منه».', kind: 'mosque', night: true, props: [], people: [] }
+      { text: 'النبي ﷺ في غزوة، والغنيمة بين إيديهم.', kind: 'desert', night: false, props: ['palm'], people: [{ role: 'child', expr: 'calm', pose: 'walk', back: true, at: 0.3 }] },
+      { text: '«هل تفقدون من أحد؟» — ومحدش قال جليبيب.', kind: 'desert', night: false, props: ['palm'], people: [], empty: true },
+      { text: '«لكني أفقد جليبيبًا، فاطلبوه».', kind: 'desert', night: false, props: [], people: [{ role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.55 }] },
+      { text: 'جنب سبعة، في آخر الصف.', kind: 'desert', night: true, props: ['rock'], people: [], empty: true },
+      { text: '«هذا مني وأنا منه».', kind: 'mosque', night: true, props: [], people: [], empty: true }
     ]
   };
 
@@ -130,11 +130,11 @@
     ],
     scenes: [
       { text: 'مكة: أترف غلام فيها، بين أبويه.', kind: 'oldtown', night: false, props: ['door', 'palm'], people: [{ role: 'child', expr: 'calm', pose: 'walk', back: true, at: 0.34 }] },
-      { text: 'بيعة العقبة الأولى: اثنا عشر راجل من الأنصار.', kind: 'desert', night: false, props: ['palm'], people: [] },
+      { text: 'بيعة العقبة الأولى: اثنا عشر راجل من الأنصار.', kind: 'desert', night: false, props: ['palm'], people: [], empty: true },
       { text: 'مصعب في المدينة: «المقرئ».', kind: 'mosque', night: false, props: [], people: [{ role: 'teacher', expr: 'calm', pose: 'stand', back: true, at: 0.5 }] },
       { text: 'بردة مرقوعة بفروة، والنبي ﷺ عينه بتدمع.', kind: 'mosque', night: false, props: [], people: [{ role: 'child', expr: 'calm', pose: 'walk', back: true, at: 0.42 }] },
-      { text: 'أُحُد: اللواء في إيده، والقتال قدام النبي ﷺ.', kind: 'desert', night: false, props: ['banner', 'rock'], people: [{ role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.5 }] },
-      { text: 'بردة واحدة، وشوية إذخر.', kind: 'desert', night: true, props: ['rock'], people: [] }
+      { text: 'أُحُد: اللواء في إيده، والقتال قدام النبي ﷺ.', kind: 'desert', night: false, props: ['rock'], people: [{ role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.5 }] },
+      { text: 'بردة واحدة، وشوية إذخر.', kind: 'desert', night: true, props: ['rock'], people: [], empty: true }
     ]
   };
 
@@ -143,7 +143,7 @@
     title: 'فداك أبي وأمي',
     person: 'سعد بن أبي وقاص',
     tag: 'مكة · أُحُد',
-    minutes: 5,
+    minutes: 3,
     draft: false,
     story: `سعد بن أبي وقاص أسلم في أول الإسلام. وهو نفسه قال: «إني لأول العرب رمى بسهم في سبيل الله». والجملة اللي بعدها أهم: «وكنا نغزو مع النبي ﷺ وما لنا طعام إلا ورق الشجر، حتى إن أحدنا ليضع كما يضع البعير أو الشاة، ما له خلط».
 
@@ -184,12 +184,12 @@
       'عدد السنين اللي عاشها بعد النبي ﷺ، ومكان وفاته، مش في الأحاديث اللي في النص.'
     ],
     scenes: [
-      { text: 'ورق الشجر: ده كان الأكل.', kind: 'desert', night: false, props: ['palm'], people: [] },
+      { text: 'ورق الشجر: ده كان الأكل.', kind: 'desert', night: false, props: ['palm'], people: [], empty: true },
       { text: 'أمه حلفت: ما تاكلش وما تشربش لحد ما يرجع.', kind: 'oldtown', night: false, props: ['door'], people: [{ role: 'mother', expr: 'calm', pose: 'sit', back: true, at: 0.5 }] },
       { text: 'تلات أيام، لغاية ما غُشي عليها.', kind: 'oldtown', night: true, props: ['door'], people: [{ role: 'mother', expr: 'calm', pose: 'sleep', back: true, at: 0.5 }] },
-      { text: 'أُحُد: النبي ﷺ يفتح له كنانته.', kind: 'desert', night: false, props: ['banner'], people: [{ role: 'father', expr: 'calm', pose: 'stand', back: true, at: 0.35 }, { role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.66 }] },
+      { text: 'أُحُد: النبي ﷺ يفتح له كنانته.', kind: 'desert', night: false, props: ['palm'], people: [{ role: 'father', expr: 'calm', pose: 'stand', back: true, at: 0.35 }, { role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.66 }] },
       { text: '«ارم، فداك أبي وأمي».', kind: 'desert', night: false, props: ['rock'], people: [{ role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.5 }] },
-      { text: 'آخر طلب: لحد، ولبن، زي ما صُنع بالنبي ﷺ.', kind: 'mosque', night: true, props: [], people: [] }
+      { text: 'آخر طلب: لحد، ولبن، زي ما صُنع بالنبي ﷺ.', kind: 'mosque', night: true, props: [], people: [], empty: true }
     ]
   };
 
@@ -198,7 +198,7 @@
     title: 'سيف من سيوف الله',
     person: 'خالد بن الوليد',
     tag: 'مؤتة',
-    minutes: 5,
+    minutes: 4,
     draft: false,
     story: `النبي ﷺ بعت جيش ناحية الشام، لمكان اسمه مؤتة. وسمّى القواد باسمائهم، واحد ورا التاني، وده مش تفصيلة عادية.
 
@@ -233,11 +233,11 @@
       'التاريخ (سنة ٨ هـ) من كتب السيرة، مش من الحديث نفسه.'
     ],
     scenes: [
-      { text: 'مؤتة: تلات أسماء، واحد ورا التاني.', kind: 'desert', night: false, props: ['banner'], people: [] },
+      { text: 'مؤتة: تلات أسماء، واحد ورا التاني.', kind: 'desert', night: false, props: ['palm'], people: [], empty: true },
       { text: 'المدينة: النبي ﷺ بينعي، وعيناه تذرفان.', kind: 'mosque', night: false, props: [], people: [{ role: 'father', expr: 'calm', pose: 'stand', back: true, at: 0.5 }] },
-      { text: 'الراية بتتغير تلات مرات.', kind: 'desert', night: false, props: ['banner', 'rock'], people: [] },
+      { text: 'الراية بتتغير تلات مرات.', kind: 'desert', night: false, props: ['rock'], people: [], empty: true },
       { text: 'تسع سيوف اتكسرت في إيد واحدة.', kind: 'desert', night: false, props: ['rock'], people: [{ role: 'child', expr: 'calm', pose: 'stand', back: true, at: 0.45 }] },
-      { text: '«سيف من سيوف الله».', kind: 'mosque', night: true, props: [], people: [] }
+      { text: '«سيف من سيوف الله».', kind: 'mosque', night: true, props: [], people: [], empty: true }
     ]
   };
 

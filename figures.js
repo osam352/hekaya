@@ -289,7 +289,7 @@
       else f(ctx, W * 0.5, H * 0.86, 1);
     });
     // people
-    const ppl = sc.people && sc.people.length ? sc.people : [{ role: 'child', expr: 'happy', pose: 'stand', at: 0.55 }];
+    const ppl = sc.people && sc.people.length ? sc.people : (sc.empty ? [] : [{ role: 'child', expr: 'happy', pose: 'stand', at: 0.55 }]);
     ppl.forEach((q, i) => {
       const at = typeof q.at === 'number' ? q.at : 0.35 + i * 0.3;
       const x = W * at, s = (q.size || 1) * (H / 720) * 1.05;
